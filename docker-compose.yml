@@ -1,0 +1,39 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: real-interview-backend
+    working_dir: /app/backend
+    env_file:
+      - backend/.env
+    environment:
+      FLASK_HOST: 0.0.0.0
+      FLASK_PORT: 5000
+      FRONTEND_URL: http://localhost:5173
+      SOCKET_CORS_ORIGINS: http://localhost:5173
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app/backend
+    command: python3 run.py
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: real-interview-frontend
+    working_dir: /app/frontend
+    depends_on:
+      - backend
+    environment:
+      VITE_BACKEND_URL: http://backend:5000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app/frontend
+      - frontend_node_modules:/app/frontend/node_modules
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+
+volumes:
+  frontend_node_modules:
