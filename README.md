@@ -1,7 +1,7 @@
 # Real Interview
 
 Real Interview is a mock interview platform with a React frontend, a Flask API,
-real-time interview room UI, and OpenAI-powered live interview support.
+real-time interview room UI, and Gemini-powered live interview support.
 
 ## Project Structure
 
@@ -39,4 +39,3 @@ Frontend will be available at `http://localhost:5173` and the backend health
 check at `http://localhost:5000/api/health`.
 
 ## Avatar Providers
-

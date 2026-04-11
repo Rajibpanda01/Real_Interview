@@ -3,80 +3,107 @@
 from __future__ import annotations
 
 import textwrap
+from datetime import datetime, timedelta, timezone
 
-import requests
 from flask import current_app
+from google import genai
 
 from app.models import store
 
 from app.utils.validators import coerce_positive_int, parse_list_field
 
-OPENAI_REALTIME_CLIENT_SECRET_URL = "https://api.openai.com/v1/realtime/client_secrets"
+GEMINI_API_VERSION = "v1alpha"
 
 
 def create_realtime_interview_session(payload):
-    """Create a short-lived Realtime session for a live interview."""
-    api_key = current_app.config.get("OPENAI_API_KEY")
+    """Create a short-lived Gemini Live session for a live interview."""
+    api_key = current_app.config.get("GEMINI_API_KEY")
     if not api_key:
-        raise RuntimeError("OPENAI_API_KEY is missing on the backend.")
+        raise RuntimeError("GEMINI_API_KEY is missing on the backend.")
 
     interview_context = normalize_interview_context(payload)
     instructions = build_interviewer_instructions(interview_context)
     kickoff_prompt = build_kickoff_prompt(interview_context)
-
-    response = requests.post(
-        OPENAI_REALTIME_CLIENT_SECRET_URL,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        json={
-            "expires_after": {
-                "anchor": "created_at",
-                "seconds": current_app.config["OPENAI_REALTIME_TTL_SECONDS"],
-            },
-            "session": {
-                "type": "realtime",
-                "model": current_app.config["OPENAI_REALTIME_MODEL"],
-                "instructions": instructions,
-                "output_modalities": ["audio"],
-                "max_output_tokens": 280,
-                "audio": {
-                    "input": {
-                        "transcription": {
-                            "model": current_app.config["OPENAI_TRANSCRIPTION_MODEL"],
-                        },
-                        "turn_detection": {
-                            "type": "server_vad",
-                            "threshold": 0.5,
-                            "prefix_padding_ms": 300,
-                            "silence_duration_ms": 500,
-                            "create_response": True,
-                            "interrupt_response": True,
-                        },
-                    },
-                    "output": {
-                        "voice": current_app.config["OPENAI_REALTIME_VOICE"],
-                        "speed": 1.0,
-                    },
-                },
-            },
-        },
-        timeout=30,
+    live_config = build_gemini_live_config(instructions)
+    now = datetime.now(timezone.utc)
+    expire_time = now + timedelta(
+        seconds=current_app.config["GEMINI_AUTH_TOKEN_TTL_SECONDS"]
+    )
+    new_session_expire_time = now + timedelta(
+        seconds=current_app.config["GEMINI_NEW_SESSION_TTL_SECONDS"]
     )
 
-    response_data = parse_openai_response(response)
-    client_secret = response_data.get("value")
+    client = genai.Client(
+        api_key=api_key,
+        http_options={"api_version": GEMINI_API_VERSION},
+    )
+
+    try:
+        auth_token = client.auth_tokens.create(
+            config={
+                "uses": 1,
+                "expire_time": expire_time,
+                "new_session_expire_time": new_session_expire_time,
+                "live_connect_constraints": {
+                    "model": current_app.config["GEMINI_LIVE_MODEL"],
+                    "config": live_config,
+                },
+            }
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Gemini Live session creation failed: {exc}") from exc
+
+    client_secret = getattr(auth_token, "name", "")
     if not client_secret:
-        raise RuntimeError("OpenAI did not return a Realtime client secret.")
+        raise RuntimeError("Gemini did not return an ephemeral auth token.")
 
     return {
         "client_secret": client_secret,
-        "expires_at": response_data.get("expires_at"),
-        "session": response_data.get("session", {}),
+        "expires_at": expire_time.isoformat(),
+        "session": {
+            "provider": "gemini",
+            "provider_label": "Gemini Live",
+            "model": current_app.config["GEMINI_LIVE_MODEL"],
+            "audio": {
+                "output": {
+                    "voice": current_app.config["GEMINI_LIVE_VOICE"],
+                }
+            },
+        },
+        "live_config": live_config,
         "kickoff_prompt": kickoff_prompt,
         "context": interview_context,
-        
+    }
+
+
+def build_gemini_live_config(instructions):
+    """Build the browser-safe Gemini Live session configuration."""
+    transcription_language = current_app.config["GEMINI_TRANSCRIPTION_LANGUAGE"]
+    speech_config = {
+        "voiceConfig": {
+            "prebuiltVoiceConfig": {
+                "voiceName": current_app.config["GEMINI_LIVE_VOICE"],
+            }
+        }
+    }
+    if current_app.config["GEMINI_LIVE_LANGUAGE_CODE"]:
+        speech_config["languageCode"] = current_app.config["GEMINI_LIVE_LANGUAGE_CODE"]
+
+    transcription_config = {}
+    if transcription_language:
+        transcription_config["languageCodes"] = [transcription_language]
+
+    return {
+        "responseModalities": ["AUDIO"],
+        "systemInstruction": instructions,
+        "maxOutputTokens": 280,
+        "temperature": 0.7,
+        "speechConfig": speech_config,
+        "realtimeInputConfig": {
+            "activityHandling": "START_OF_ACTIVITY_INTERRUPTS",
+        },
+        "inputAudioTranscription": transcription_config,
+        "outputAudioTranscription": transcription_config,
     }
 
 
@@ -101,7 +128,7 @@ def recommend_questions_from_bank(context, *, limit=3):
 
 
 def create_interview_preview(payload):
-    """Create an offline interview preview without calling OpenAI."""
+    """Create an offline interview preview without calling Gemini."""
     context = normalize_interview_context(payload)
     recommended = recommend_questions_from_bank(context, limit=3)
     opening_question = (
@@ -222,7 +249,7 @@ def build_interviewer_instructions(context):
 
 
 def build_kickoff_prompt(context):
-    """Build the first prompt sent after the WebRTC data channel opens."""
+    """Build the first prompt sent after the Gemini Live session connects."""
     return textwrap.dedent(
         f"""
         Begin the interview now.
@@ -230,18 +257,3 @@ def build_kickoff_prompt(context):
         then ask exactly one opening question related to {context["focus_topics"]}.
         """
     ).strip()
-
-
-def parse_openai_response(response):
-    """Parse OpenAI API responses and surface clean errors."""
-    try:
-        data = response.json()
-    except ValueError as exc:
-        raise RuntimeError("OpenAI returned a non-JSON response.") from exc
-
-    if response.ok:
-        return data
-
-    error = data.get("error", {})
-    message = error.get("message") or "OpenAI Realtime session creation failed."
-    raise RuntimeError(message)

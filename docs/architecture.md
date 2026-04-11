@@ -27,8 +27,8 @@ The platform is split into two main applications:
 ## Runtime Flow
 
 1. The frontend calls the Flask API for auth, interview data, and AI session setup.
-2. For live interviews, the backend creates a short-lived OpenAI Realtime client secret.
-3. The browser uses that secret to establish the actual WebRTC interview connection.
+2. For live interviews, the backend creates a short-lived Gemini Live auth token.
+3. The browser uses that token to establish the actual Gemini Live websocket session.
 ## Container Layout
 
 - [docker/Dockerfile.frontend](/Users/rajibpanda/Desktop/real%20interview/docker/Dockerfile.frontend) runs the Vite frontend on port `5173`

@@ -1,6 +1,11 @@
+import { GoogleGenAI } from "@google/genai";
 import { useEffect, useRef, useState } from "react";
 
 import { createRealtimeInterviewSession } from "../services/realtimeApi";
+
+const INPUT_SAMPLE_RATE = 16000;
+const OUTPUT_SAMPLE_RATE = 24000;
+const PROCESSOR_BUFFER_SIZE = 2048;
 
 function formatTimestamp() {
   return new Date().toLocaleTimeString([], {
@@ -9,22 +14,124 @@ function formatTimestamp() {
   });
 }
 
-function extractAssistantTranscript(item) {
-  if (!item?.content?.length) {
-    return "";
+function createMessageId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function mergeTranscriptText(currentText, nextText) {
+  const current = (currentText || "").trim();
+  const next = (nextText || "").trim();
+
+  if (!next) {
+    return current;
   }
 
-  for (const contentPart of item.content) {
-    if (contentPart.transcript) {
-      return contentPart.transcript;
-    }
-
-    if (contentPart.text) {
-      return contentPart.text;
-    }
+  if (!current) {
+    return next;
   }
 
-  return "";
+  if (next.startsWith(current) || current === next) {
+    return next;
+  }
+
+  if (current.endsWith(next) || current.includes(next)) {
+    return current;
+  }
+
+  return `${current} ${next}`.trim();
+}
+
+function downsampleBuffer(samples, inputRate, targetRate) {
+  if (inputRate === targetRate) {
+    return samples;
+  }
+
+  const ratio = inputRate / targetRate;
+  const newLength = Math.round(samples.length / ratio);
+  const result = new Float32Array(newLength);
+  let outputIndex = 0;
+  let inputIndex = 0;
+
+  while (outputIndex < newLength) {
+    const nextInputIndex = Math.round((outputIndex + 1) * ratio);
+    let total = 0;
+    let count = 0;
+
+    for (let index = inputIndex; index < nextInputIndex && index < samples.length; index += 1) {
+      total += samples[index];
+      count += 1;
+    }
+
+    result[outputIndex] = count > 0 ? total / count : 0;
+    outputIndex += 1;
+    inputIndex = nextInputIndex;
+  }
+
+  return result;
+}
+
+function float32ToPcm16Bytes(floatSamples) {
+  const buffer = new ArrayBuffer(floatSamples.length * 2);
+  const view = new DataView(buffer);
+
+  for (let index = 0; index < floatSamples.length; index += 1) {
+    const sample = Math.max(-1, Math.min(1, floatSamples[index]));
+    view.setInt16(index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+  }
+
+  return new Uint8Array(buffer);
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    const chunk = bytes.subarray(index, index + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+
+  return window.btoa(binary);
+}
+
+function base64ToUint8Array(base64Data) {
+  const binary = window.atob(base64Data);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  return bytes;
+}
+
+function buildAudioBuffer(audioContext, bytes, sampleRate) {
+  const sampleCount = Math.floor(bytes.byteLength / 2);
+  const pcmSamples = new Int16Array(
+    bytes.buffer,
+    bytes.byteOffset,
+    sampleCount,
+  );
+  const audioBuffer = audioContext.createBuffer(1, sampleCount, sampleRate);
+  const channelData = audioBuffer.getChannelData(0);
+
+  for (let index = 0; index < pcmSamples.length; index += 1) {
+    channelData[index] = pcmSamples[index] / 0x8000;
+  }
+
+  return audioBuffer;
+}
+
+function buildUserTurn(text) {
+  return {
+    turns: [
+      {
+        role: "user",
+        parts: [{ text }],
+      },
+    ],
+    turnComplete: true,
+  };
 }
 
 export function useRealtimeInterview() {
@@ -41,11 +148,19 @@ export function useRealtimeInterview() {
   const remoteAudioRef = useRef(null);
   const localVideoRef = useRef(null);
   const localStreamRef = useRef(null);
-  const peerConnectionRef = useRef(null);
-  const dataChannelRef = useRef(null);
+  const liveSessionRef = useRef(null);
+  const inputAudioContextRef = useRef(null);
+  const inputSourceRef = useRef(null);
+  const inputProcessorRef = useRef(null);
+  const inputMuteNodeRef = useRef(null);
+  const outputAudioContextRef = useRef(null);
   const messageDraftsRef = useRef(new Map());
+  const candidateDraftIdRef = useRef("");
+  const assistantDraftIdRef = useRef("");
+  const activeAudioSourcesRef = useRef(new Set());
+  const nextPlaybackTimeRef = useRef(0);
   const sessionStartedAtRef = useRef(null);
-  
+
   useEffect(() => {
     return () => {
       clearConnectionArtifacts(false);
@@ -53,7 +168,6 @@ export function useRealtimeInterview() {
   }, []);
 
   useEffect(() => {
-  
     if (status !== "connected" || !sessionStartedAtRef.current) {
       return undefined;
     }
@@ -71,7 +185,7 @@ export function useRealtimeInterview() {
     setEvents((previousEvents) => {
       const nextEvents = [
         {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          id: createMessageId(type),
           type,
           text,
           timestamp: formatTimestamp(),
@@ -111,22 +225,202 @@ export function useRealtimeInterview() {
     });
   }
 
-
-  function clearConnectionArtifacts(shouldResetIndicators = true) {
-    if (dataChannelRef.current) {
-      dataChannelRef.current.onopen = null;
-      dataChannelRef.current.onmessage = null;
-      dataChannelRef.current.onclose = null;
-      dataChannelRef.current.onerror = null;
-      dataChannelRef.current.close();
-      dataChannelRef.current = null;
+  function getOrCreateDraftId(draftRef, prefix) {
+    if (!draftRef.current) {
+      draftRef.current = createMessageId(prefix);
     }
 
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.ontrack = null;
-      peerConnectionRef.current.onconnectionstatechange = null;
-      peerConnectionRef.current.close();
-      peerConnectionRef.current = null;
+    return draftRef.current;
+  }
+
+  function finalizeDraft(draftRef, speaker) {
+    if (!draftRef.current) {
+      return;
+    }
+
+    const currentText = messageDraftsRef.current.get(draftRef.current);
+    if (currentText) {
+      upsertMessage({
+        id: draftRef.current,
+        speaker,
+        text: currentText,
+        streaming: false,
+      });
+    }
+
+    messageDraftsRef.current.delete(draftRef.current);
+    draftRef.current = "";
+  }
+
+  function updateDraft(draftRef, speaker, nextText, finished = false) {
+    if (!nextText && !finished) {
+      return;
+    }
+
+    const draftId = getOrCreateDraftId(draftRef, speaker);
+    const currentText = messageDraftsRef.current.get(draftId) || "";
+    const mergedText = mergeTranscriptText(currentText, nextText);
+
+    if (mergedText) {
+      messageDraftsRef.current.set(draftId, mergedText);
+      upsertMessage({
+        id: draftId,
+        speaker,
+        text: mergedText,
+        streaming: !finished,
+      });
+    }
+
+    if (finished) {
+      finalizeDraft(draftRef, speaker);
+    }
+  }
+
+  function stopPlaybackQueue() {
+    activeAudioSourcesRef.current.forEach((sourceNode) => {
+      try {
+        sourceNode.stop(0);
+      } catch (error) {
+        // Ignore stop races when chunks finish naturally.
+      }
+    });
+
+    activeAudioSourcesRef.current.clear();
+
+    if (outputAudioContextRef.current) {
+      nextPlaybackTimeRef.current = outputAudioContextRef.current.currentTime;
+    } else {
+      nextPlaybackTimeRef.current = 0;
+    }
+  }
+
+  async function ensureOutputAudioContext() {
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) {
+      throw new Error("This browser does not support Web Audio playback.");
+    }
+
+    if (!outputAudioContextRef.current) {
+      outputAudioContextRef.current = new AudioContextCtor();
+    }
+
+    if (outputAudioContextRef.current.state === "suspended") {
+      await outputAudioContextRef.current.resume();
+    }
+
+    return outputAudioContextRef.current;
+  }
+
+  async function queueAssistantAudio(base64Data) {
+    const audioContext = await ensureOutputAudioContext();
+    const bytes = base64ToUint8Array(base64Data);
+
+    if (!bytes.byteLength) {
+      return;
+    }
+
+    const audioBuffer = buildAudioBuffer(audioContext, bytes, OUTPUT_SAMPLE_RATE);
+    const sourceNode = audioContext.createBufferSource();
+    sourceNode.buffer = audioBuffer;
+    sourceNode.connect(audioContext.destination);
+
+    const startAt = Math.max(audioContext.currentTime + 0.04, nextPlaybackTimeRef.current);
+    sourceNode.start(startAt);
+    nextPlaybackTimeRef.current = startAt + audioBuffer.duration;
+    activeAudioSourcesRef.current.add(sourceNode);
+    sourceNode.onended = () => {
+      activeAudioSourcesRef.current.delete(sourceNode);
+    };
+  }
+
+  async function startMicrophoneStreaming(localStream, liveSession) {
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) {
+      throw new Error("This browser does not support microphone streaming.");
+    }
+
+    const audioContext = new AudioContextCtor();
+    await audioContext.resume();
+
+    const sourceNode = audioContext.createMediaStreamSource(
+      new MediaStream(localStream.getAudioTracks()),
+    );
+    const processorNode = audioContext.createScriptProcessor(PROCESSOR_BUFFER_SIZE, 1, 1);
+    const muteNode = audioContext.createGain();
+    muteNode.gain.value = 0;
+
+    processorNode.onaudioprocess = (audioEvent) => {
+      const inputChannel = audioEvent.inputBuffer.getChannelData(0);
+      const downsampled = downsampleBuffer(
+        inputChannel,
+        audioEvent.inputBuffer.sampleRate,
+        INPUT_SAMPLE_RATE,
+      );
+      const audioBytes = float32ToPcm16Bytes(downsampled);
+
+      try {
+        liveSession.sendRealtimeInput({
+          audio: {
+            data: bytesToBase64(audioBytes),
+            mimeType: `audio/pcm;rate=${INPUT_SAMPLE_RATE}`,
+          },
+        });
+      } catch (streamError) {
+        setError(streamError.message || "Could not stream microphone audio.");
+      }
+    };
+
+    sourceNode.connect(processorNode);
+    processorNode.connect(muteNode);
+    muteNode.connect(audioContext.destination);
+
+    inputAudioContextRef.current = audioContext;
+    inputSourceRef.current = sourceNode;
+    inputProcessorRef.current = processorNode;
+    inputMuteNodeRef.current = muteNode;
+  }
+
+  function clearConnectionArtifacts(shouldResetIndicators = true) {
+    const liveSession = liveSessionRef.current;
+    liveSessionRef.current = null;
+
+    if (liveSession) {
+      try {
+        liveSession.sendRealtimeInput({ audioStreamEnd: true });
+      } catch (error) {
+        // The session may already be closed.
+      }
+
+      liveSession.close();
+    }
+
+    if (inputProcessorRef.current) {
+      inputProcessorRef.current.onaudioprocess = null;
+      inputProcessorRef.current.disconnect();
+      inputProcessorRef.current = null;
+    }
+
+    if (inputSourceRef.current) {
+      inputSourceRef.current.disconnect();
+      inputSourceRef.current = null;
+    }
+
+    if (inputMuteNodeRef.current) {
+      inputMuteNodeRef.current.disconnect();
+      inputMuteNodeRef.current = null;
+    }
+
+    if (inputAudioContextRef.current) {
+      inputAudioContextRef.current.close().catch(() => {});
+      inputAudioContextRef.current = null;
+    }
+
+    stopPlaybackQueue();
+
+    if (outputAudioContextRef.current) {
+      outputAudioContextRef.current.close().catch(() => {});
+      outputAudioContextRef.current = null;
+      nextPlaybackTimeRef.current = 0;
     }
 
     if (localStreamRef.current) {
@@ -143,6 +437,8 @@ export function useRealtimeInterview() {
     }
 
     messageDraftsRef.current.clear();
+    candidateDraftIdRef.current = "";
+    assistantDraftIdRef.current = "";
     setHasLocalVideo(false);
 
     if (shouldResetIndicators) {
@@ -156,85 +452,75 @@ export function useRealtimeInterview() {
     setStatus(nextStatus);
   }
 
-  function sendClientEvent(event) {
-    const channel = dataChannelRef.current;
-    if (!channel || channel.readyState !== "open") {
-      throw new Error("The interview session is not connected yet.");
+  function handleRealtimeEvent(message) {
+    if (message.setupComplete) {
+      pushEvent("session", "Gemini Live session created.");
     }
 
-    channel.send(JSON.stringify(event));
-  }
+    if (message.goAway?.timeLeft) {
+      pushEvent("session", `Gemini asked to reconnect soon (${message.goAway.timeLeft} left).`);
+    }
 
-  function handleRealtimeEvent(event) {
-    switch (event.type) {
-      case "session.created":
-        pushEvent("session", "Realtime session created.");
-        break;
-      case "session.updated":
-        pushEvent("session", "Session settings updated.");
-        break;
-      case "input_audio_buffer.speech_started":
-        setCandidateSpeaking(true);
-        break;
-      case "input_audio_buffer.speech_stopped":
-        setCandidateSpeaking(false);
-        break;
-      case "response.created":
-        setAssistantResponding(true);
-        break;
-      case "response.done":
-        setAssistantResponding(false);
-        break;
-      case "conversation.item.input_audio_transcription.delta": {
-        const currentDraft = messageDraftsRef.current.get(event.item_id) || "";
-        const nextDraft = `${currentDraft}${event.delta || ""}`;
-        messageDraftsRef.current.set(event.item_id, nextDraft);
-        upsertMessage({
-          id: event.item_id,
-          speaker: "candidate",
-          text: nextDraft,
-          streaming: true,
-        });
-        break;
-      }
-      case "conversation.item.input_audio_transcription.completed":
-        messageDraftsRef.current.delete(event.item_id);
-        upsertMessage({
-          id: event.item_id,
-          speaker: "candidate",
-          text: event.transcript,
-        });
-        break;
-      case "conversation.item.done":
-        if (event.item?.type === "message" && event.item.role === "assistant") {
+    if (message.voiceActivity?.voiceActivityType === "ACTIVITY_START") {
+      setCandidateSpeaking(true);
+    }
 
-          upsertMessage({
-            id: event.item.id,
-            speaker: "assistant",
-            text: extractAssistantTranscript(event.item)
-          });
-        }
+    if (message.voiceActivity?.voiceActivityType === "ACTIVITY_END") {
+      setCandidateSpeaking(false);
+      finalizeDraft(candidateDraftIdRef, "candidate");
+    }
 
-        if (event.item?.type === "message" && event.item.role === "user") {
-          const manualText = extractAssistantTranscript(event.item);
-          if (manualText) {
-            upsertMessage({
-              id: event.item.id,
-              speaker: "candidate",
-              text: manualText,
-            });
-          }
-        }
-        break;
-      case "error":
-        setError(event.error?.message || "A Realtime error occurred.");
-        pushEvent("error", event.error?.message || "Realtime error");
-        break;
-      default:
-        break;
+    const serverContent = message.serverContent;
+    if (!serverContent) {
+      return;
+    }
+
+    if (serverContent.interrupted) {
+      stopPlaybackQueue();
+      setAssistantResponding(false);
+      finalizeDraft(assistantDraftIdRef, "assistant");
+      pushEvent("assistant", "Gemini interrupted the current reply.");
+    }
+
+    if (serverContent.inputTranscription) {
+      updateDraft(
+        candidateDraftIdRef,
+        "candidate",
+        serverContent.inputTranscription.text,
+        Boolean(serverContent.inputTranscription.finished),
+      );
+    }
+
+    if (serverContent.outputTranscription?.text) {
+      setAssistantResponding(true);
+      updateDraft(
+        assistantDraftIdRef,
+        "assistant",
+        serverContent.outputTranscription.text,
+        Boolean(serverContent.outputTranscription.finished),
+      );
+    } else if (message.text) {
+      setAssistantResponding(true);
+      updateDraft(
+        assistantDraftIdRef,
+        "assistant",
+        message.text,
+        Boolean(serverContent.turnComplete),
+      );
+    }
+
+    if (message.data) {
+      setAssistantResponding(true);
+      void queueAssistantAudio(message.data).catch((playbackError) => {
+        setError(playbackError.message || "Could not play Gemini audio.");
+      });
+    }
+
+    if (serverContent.generationComplete || serverContent.turnComplete) {
+      setAssistantResponding(false);
+      finalizeDraft(assistantDraftIdRef, "assistant");
     }
   }
-
 
   async function startInterview(formValues) {
     clearConnectionArtifacts();
@@ -279,95 +565,55 @@ export function useRealtimeInterview() {
       }
 
       setStatus("connecting");
-      pushEvent("setup", "Creating a secure live interview session.");
+      pushEvent("setup", "Creating a secure Gemini Live interview session.");
 
       const session = await createRealtimeInterviewSession(formValues);
       setSessionInfo(session);
 
-      const peerConnection = new RTCPeerConnection();
-      peerConnectionRef.current = peerConnection;
-
-      peerConnection.ontrack = (event) => {
-        if (remoteAudioRef.current) {
-          remoteAudioRef.current.srcObject = event.streams[0];
-        }
-      };
-
-      peerConnection.onconnectionstatechange = () => {
-        const nextState = peerConnection.connectionState;
-        pushEvent("webrtc", `Peer connection is ${nextState}.`);
-
-        if (nextState === "connected") {
-          setStatus("connected");
-        }
-
-        if (nextState === "failed" || nextState === "disconnected") {
-          setError("The live interview connection dropped.");
-          disconnect("ended");
-        }
-      };
-
-      localStream.getAudioTracks().forEach((track) => {
-        peerConnection.addTrack(track, localStream);
+      const ai = new GoogleGenAI({
+        apiKey: session.client_secret,
+        httpOptions: { apiVersion: "v1alpha" },
       });
 
-      const dataChannel = peerConnection.createDataChannel("oai-events");
-      dataChannelRef.current = dataChannel;
-
-      dataChannel.onopen = () => {
-        sessionStartedAtRef.current = Date.now();
-        setSessionSeconds(0);
-        setStatus("connected");
-        pushEvent("channel", "Interview channel connected.");
-
-        sendClientEvent({
-          type: "response.create",
-          response: {
-            instructions: session.kickoff_prompt,
-            output_modalities: ["audio"],
+      const liveSession = await ai.live.connect({
+        model: session.session?.model,
+        config: session.live_config,
+        callbacks: {
+          onopen: () => {
+            pushEvent("channel", "Interview channel connected.");
           },
-        });
-      };
-
-      dataChannel.onmessage = (messageEvent) => {
-        try {
-          handleRealtimeEvent(JSON.parse(messageEvent.data));
-        } catch (parseError) {
-          pushEvent("error", "Could not parse a Realtime event.");
-        }
-      };
-
-      dataChannel.onerror = () => {
-        setError("The live interview event channel encountered an error.");
-      };
-
-      dataChannel.onclose = () => {
-        pushEvent("channel", "Interview channel closed.");
-      };
-
-      const offer = await peerConnection.createOffer();
-      await peerConnection.setLocalDescription(offer);
-
-      const sdpResponse = await fetch("https://api.openai.com/v1/realtime/calls", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.client_secret}`,
-          "Content-Type": "application/sdp",
+          onmessage: (message) => {
+            handleRealtimeEvent(message);
+          },
+          onerror: (connectionError) => {
+            const detail =
+              connectionError?.message ||
+              connectionError?.error?.message ||
+              "Gemini Live encountered an error.";
+            setError(detail);
+            pushEvent("error", detail);
+          },
+          onclose: () => {
+            pushEvent("channel", "Interview channel closed.");
+            if (liveSessionRef.current) {
+              liveSessionRef.current = null;
+              setStatus((currentStatus) =>
+                currentStatus === "error" ? currentStatus : "ended",
+              );
+            }
+          },
         },
-        body: offer.sdp,
       });
 
-      const answerSdp = await sdpResponse.text();
-      if (!sdpResponse.ok) {
-        throw new Error(answerSdp || "Failed to establish the WebRTC session.");
-      }
+      liveSessionRef.current = liveSession;
+      await startMicrophoneStreaming(localStream, liveSession);
+      sessionStartedAtRef.current = Date.now();
+      setSessionSeconds(0);
+      setStatus("connected");
+      pushEvent("live", "Connected to the Gemini interviewer.");
 
-      await peerConnection.setRemoteDescription({
-        type: "answer",
-        sdp: answerSdp,
-      });
-
-      pushEvent("webrtc", "Connected to the AI interviewer.");
+      liveSession.sendClientContent(buildUserTurn(session.kickoff_prompt));
+      pushEvent("request", "Asked Gemini to begin the interview.");
     } catch (connectionError) {
       clearConnectionArtifacts();
       setStatus("error");
@@ -376,31 +622,20 @@ export function useRealtimeInterview() {
   }
 
   function requestWrapUp() {
+    const liveSession = liveSessionRef.current;
+    if (!liveSession) {
+      setError("Start a live interview before requesting final feedback.");
+      return;
+    }
+
     try {
-      sendClientEvent({
-        type: "conversation.item.create",
-        item: {
-          type: "message",
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: "Please end the interview and give me concise feedback with strengths, weaknesses, and next steps.",
-            },
-          ],
-        },
-      });
+      liveSession.sendClientContent(
+        buildUserTurn(
+          "Please end the interview and give me concise feedback with strengths, weaknesses, and next steps.",
+        ),
+      );
 
-      sendClientEvent({
-        type: "response.create",
-        response: {
-          instructions:
-            "End the interview now and speak the feedback summary clearly and concisely.",
-          output_modalities: ["audio"],
-        },
-      });
-
-      pushEvent("request", "Asked the AI interviewer for final feedback.");
+      pushEvent("request", "Asked Gemini for final feedback.");
     } catch (requestError) {
       setError(requestError.message);
     }

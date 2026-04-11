@@ -30,7 +30,7 @@ To enable a talking AI face in the interview room:
 
 The avatar feature currently follows an async render flow:
 
-1. OpenAI returns the interviewer text
+1. Gemini returns the interviewer text
 2. Backend sends that text to D-ID or HeyGen
 3. Frontend polls the render job
 4. The talking avatar video replaces the static AI stage when ready
@@ -49,4 +49,4 @@ The Docker setup uses:
 - [docker/Dockerfile.backend](/Users/rajibpanda/Desktop/real%20interview/docker/Dockerfile.backend) for the Flask API
 - [docker-compose.yml](/Users/rajibpanda/Desktop/real%20interview/docker-compose.yml) to run both services together
 
-The live interview room uses the Flask endpoint at `/api/ai/realtime/session` to mint a short-lived OpenAI Realtime client secret, and the browser then opens the WebRTC interview session directly.
+The live interview room uses the Flask endpoint at `/api/ai/realtime/session` to mint a short-lived Gemini Live auth token, and the browser then opens the secure Gemini Live session directly.

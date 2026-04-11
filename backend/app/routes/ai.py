@@ -15,7 +15,7 @@ ai_bp = Blueprint("ai", __name__)
 
 @ai_bp.post("/realtime/session")
 def create_realtime_session():
-    """Create a short-lived Realtime client secret for the interview room."""
+    """Create a short-lived Gemini Live auth token for the interview room."""
     payload = request.get_json(silent=True) or {}
 
     try:
@@ -46,4 +46,3 @@ def feedback_summary():
     payload = request.get_json(silent=True) or {}
     summary = generate_feedback_summary(payload)
     return success_response(data=summary, message="Feedback summary generated.")
-

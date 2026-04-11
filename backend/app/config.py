@@ -13,14 +13,20 @@ class Config:
     ACCESS_TOKEN_MAX_AGE = int(os.getenv("ACCESS_TOKEN_MAX_AGE", "86400"))
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://127.0.0.1:5173")
     SOCKET_CORS_ORIGINS = os.getenv("SOCKET_CORS_ORIGINS", "*")
-    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-    OPENAI_REALTIME_MODEL = os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime")
-    OPENAI_REALTIME_VOICE = os.getenv("OPENAI_REALTIME_VOICE", "marin")
-    OPENAI_TRANSCRIPTION_MODEL = os.getenv(
-        "OPENAI_TRANSCRIPTION_MODEL", "gpt-4o-mini-transcribe"
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_LIVE_MODEL = os.getenv(
+        "GEMINI_LIVE_MODEL", "gemini-2.5-flash-native-audio-preview-12-2025"
     )
-    OPENAI_REALTIME_TTL_SECONDS = int(os.getenv("OPENAI_REALTIME_TTL_SECONDS", "600"))
-   
+    GEMINI_LIVE_VOICE = os.getenv("GEMINI_LIVE_VOICE", "Aoede")
+    GEMINI_LIVE_LANGUAGE_CODE = os.getenv("GEMINI_LIVE_LANGUAGE_CODE", "en-US")
+    GEMINI_TRANSCRIPTION_LANGUAGE = os.getenv("GEMINI_TRANSCRIPTION_LANGUAGE", "en-US")
+    GEMINI_AUTH_TOKEN_TTL_SECONDS = int(
+        os.getenv("GEMINI_AUTH_TOKEN_TTL_SECONDS", "1800")
+    )
+    GEMINI_NEW_SESSION_TTL_SECONDS = int(
+        os.getenv("GEMINI_NEW_SESSION_TTL_SECONDS", "120")
+    )
+
 
 class DevelopmentConfig(Config):
     """Development configuration."""

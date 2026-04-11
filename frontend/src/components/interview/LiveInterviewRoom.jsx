@@ -266,8 +266,8 @@ function LiveInterviewRoom() {
               </div>
               {sessionInfo ? (
                 <div className="transcript-stage__session-meta">
-                  <span>{sessionInfo.session?.model || "gpt-realtime"}</span>
-                  <span>{sessionInfo.session?.audio?.output?.voice || "marin"}</span>
+                  <span>{sessionInfo.session?.model || "gemini-2.5-flash-native-audio-preview-12-2025"}</span>
+                  <span>{sessionInfo.session?.audio?.output?.voice || "Aoede"}</span>
                 </div>
               ) : null}
             </div>
