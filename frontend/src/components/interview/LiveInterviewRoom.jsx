@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import aiHostStageIllustration from "../../assets/ai-host-stage.svg";
 import { useRealtimeInterview } from "../../hooks/useRealtimeInterview";
 
 const initialForm = {
@@ -25,8 +26,6 @@ function LiveInterviewRoom() {
   const {
     avatarConfig,
     avatarError,
-    avatarPrompt,
-    avatarStatus,
     avatarThumbnailUrl,
     avatarVideoUrl,
     assistantResponding,
@@ -64,26 +63,23 @@ function LiveInterviewRoom() {
     assistantMessages[assistantMessages.length - 1]?.text ||
     `Hi ${form.candidateName}, it's great to meet you today. I hope you're feeling confident and ready.`;
   const latestEvents = events.slice(0, 3);
-  const candidateInitials = form.candidateName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || "")
-    .join("");
   const stageStatus = assistantResponding
     ? "AI speaking"
     : candidateSpeaking
       ? "Listening to you"
       : statusCopy[status] || status;
-  const avatarStatusLabel = !avatarConfig?.available
-    ? "Avatar off"
-    : avatarStatus === "rendering"
-      ? "Rendering lip-sync"
-      : avatarStatus === "ready"
-        ? "Avatar ready"
-        : avatarStatus === "error"
-          ? "Avatar issue"
-          : "Waiting for reply";
+  const studentVideoActive = hasLocalVideo && status !== "ended" && status !== "error";
+  const studentInsetLabel = status === "ended" ? "Ended" : studentVideoActive ? "Live" : "Camera off";
+  const studentInsetMessage = status === "ended" ? "Interview ended" : "Camera off";
+  const interviewerVisualLabel = avatarConfig?.display_name || "AI Interviewer";
+  const hasCustomAvatarMedia = Boolean(avatarVideoUrl || avatarThumbnailUrl);
+  const avatarStatusLabel = avatarError
+    ? "Avatar issue"
+    : hasCustomAvatarMedia
+      ? "Avatar ready"
+      : assistantResponding
+        ? "Speaking live"
+        : "Stage ready";
 
   return (
     <main className="interview-shell">
@@ -103,39 +99,44 @@ function LiveInterviewRoom() {
         <div className="interview-board">
           <aside className="interview-board__sidebar">
             <div className="stage-card">
-              <div className="stage-card__badge">
-                <span className="stage-card__dot" />
-                Neural proctors active
-              </div>
-
               <div className="stage-card__provider">
-                <span>{avatarConfig?.display_name || "Illustrated interviewer"}</span>
+                <span>{interviewerVisualLabel}</span>
                 <strong>{avatarStatusLabel}</strong>
               </div>
 
               <div className={`stage-card__ai-scene${assistantResponding ? " stage-card__ai-scene--speaking" : ""}`}>
-                <div className="stage-card__ai-backdrop">
-                  <div className="stage-card__window stage-card__window--left" />
-                  <div className="stage-card__window stage-card__window--right" />
-                  <div className="stage-card__desk" />
+                <div className="stage-card__badge">
+                  <span className="stage-card__dot" />
+                  Neural proctors active
                 </div>
-                 <div className="ai-portrait">
-                  <div className="ai-portrait__hair" />
-                  <div className="ai-portrait__face">
-                    <span className="ai-portrait__eye ai-portrait__eye--left" />
-                    <span className="ai-portrait__eye ai-portrait__eye--right" />
-                    <span className="ai-portrait__smile" />
-                  </div>
-                  <div className="ai-portrait__neck" />
-                  <div className="ai-portrait__shirt" />
-                  <div className="ai-portrait__arm ai-portrait__arm--left" />
-                  <div className="ai-portrait__arm ai-portrait__arm--right" />
+
+                <div className="stage-card__scene-media">
+                  {avatarVideoUrl ? (
+                    <video
+                      autoPlay
+                      className="stage-card__scene-video"
+                      loop
+                      muted
+                      playsInline
+                      src={avatarVideoUrl}
+                    />
+                  ) : (
+                    <img
+                      alt={`${interviewerVisualLabel} stage`}
+                      className="stage-card__scene-image"
+                      src={avatarThumbnailUrl || aiHostStageIllustration}
+                    />
+                  )}
                 </div>
-                
 
                 <div className="stage-card__student-inset">
-                  <span className="stage-card__student-live">Live</span>
-                  {hasLocalVideo ? (
+                  <span
+                    className={`stage-card__student-live${studentVideoActive ? "" : " stage-card__student-live--off"}`}
+                  >
+                    {studentVideoActive ? <span aria-hidden="true" className="stage-card__student-live-dot" /> : null}
+                    {studentInsetLabel}
+                  </span>
+                  {studentVideoActive ? (
                     <video
                       autoPlay
                       muted
@@ -143,8 +144,8 @@ function LiveInterviewRoom() {
                       ref={localVideoRef}
                     />
                   ) : (
-                    <div className="stage-card__student-fallback">
-                      {candidateInitials || "YOU"}
+                    <div className="stage-card__student-frame">
+                      <span>{studentInsetMessage}</span>
                     </div>
                   )}
                 </div>

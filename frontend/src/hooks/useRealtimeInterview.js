@@ -181,6 +181,19 @@ export function useRealtimeInterview() {
     return () => window.clearInterval(intervalId);
   }, [status]);
 
+  useEffect(() => {
+    if (!localVideoRef.current) {
+      return;
+    }
+
+    if (hasLocalVideo && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+      return;
+    }
+
+    localVideoRef.current.srcObject = null;
+  }, [hasLocalVideo, status]);
+
   function pushEvent(type, text) {
     setEvents((previousEvents) => {
       const nextEvents = [
@@ -559,10 +572,6 @@ export function useRealtimeInterview() {
 
       localStreamRef.current = localStream;
       setHasLocalVideo(localStream.getVideoTracks().length > 0);
-
-      if (localVideoRef.current && localStream.getVideoTracks().length > 0) {
-        localVideoRef.current.srcObject = localStream;
-      }
 
       setStatus("connecting");
       pushEvent("setup", "Creating a secure Gemini Live interview session.");

@@ -93,7 +93,33 @@
   padding: 1rem;
 }
 
+.stage-card__provider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.stage-card__provider span {
+  color: #747c90;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stage-card__provider strong {
+  color: #1e2433;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
 .stage-card__badge {
+  position: absolute;
+  top: 0.95rem;
+  left: 0.95rem;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -104,211 +130,140 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  background: #1a2230;
+  background: rgba(20, 24, 33, 0.96);
+  box-shadow: 0 10px 24px rgba(12, 15, 20, 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
-
 
 .stage-card__dot {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 999px;
   background: #ff933b;
+  box-shadow: 0 0 0 0.16rem rgba(255, 147, 59, 0.16);
 }
 
 .stage-card__ai-scene {
   position: relative;
-  margin-top: 0.8rem;
-  min-height: 17rem;
-  border-radius: 1.35rem;
+  min-height: 20.5rem;
+  border-radius: 1.45rem;
   overflow: hidden;
-  background: linear-gradient(180deg, #dce3ef 0%, #edf1f8 100%);
+  isolation: isolate;
+  background: linear-gradient(180deg, #c8d1dc 0%, #edf1f5 100%);
 }
 
 .stage-card__ai-scene--speaking {
-  box-shadow: inset 0 0 0 2px rgba(243, 140, 47, 0.22);
+  box-shadow:
+    inset 0 0 0 2px rgba(243, 140, 47, 0.25),
+    0 18px 34px rgba(98, 86, 61, 0.16);
 }
 
-.stage-card__ai-backdrop {
+.stage-card__scene-media {
   position: absolute;
   inset: 0;
 }
 
-.stage-card__window {
+.stage-card__scene-media::after {
+  content: "";
   position: absolute;
-  top: 1.3rem;
-  width: 4.2rem;
-  height: 5rem;
-  border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.78);
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(22, 27, 39, 0.06) 0%, rgba(22, 27, 39, 0.02) 45%, rgba(10, 14, 20, 0.2) 100%),
+    radial-gradient(circle at center top, rgba(255, 255, 255, 0.2), transparent 34%);
+  pointer-events: none;
 }
 
-.stage-card__window--left {
-  left: 1.2rem;
+.stage-card__scene-image,
+.stage-card__scene-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.stage-card__window--right {
-  right: 1.2rem;
-}
-
-.stage-card__desk {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 4.2rem;
-  background: linear-gradient(180deg, #5e6a7d 0%, #495363 100%);
-}
-
-.ai-portrait {
-  position: absolute;
-  right: 50%;
-  bottom: 0.8rem;
-  width: 12rem;
-  height: 14.5rem;
-  transform: translateX(50%);
-}
-
-.ai-portrait__hair {
-  position: absolute;
-  top: 1rem;
-  left: 50%;
-  width: 8.7rem;
-  height: 8rem;
-  transform: translateX(-50%);
-  border-radius: 4.4rem 4.4rem 4rem 4rem;
-  background: linear-gradient(180deg, #5b392d 0%, #7b4f3a 100%);
-  box-shadow:
-    -1.1rem 1.1rem 0 -0.2rem #6a4734,
-    1rem 1.2rem 0 -0.2rem #6a4734;
-}
-
-.ai-portrait__face {
-  position: absolute;
-  top: 2.2rem;
-  left: 50%;
-  width: 5rem;
-  height: 6rem;
-  transform: translateX(-50%);
-  border-radius: 2.5rem 2.5rem 2.2rem 2.2rem;
-  background: linear-gradient(180deg, #ffe0c6 0%, #f5c59f 100%);
-}
-
-.ai-portrait__eye {
-  position: absolute;
-  top: 2.4rem;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  background: #3b2d2b;
-}
-
-.ai-portrait__eye--left {
-  left: 1.35rem;
-}
-
-.ai-portrait__eye--right {
-  right: 1.35rem;
-}
-
-.ai-portrait__smile {
-  position: absolute;
-  bottom: 1.3rem;
-  left: 50%;
-  width: 1.5rem;
-  height: 0.7rem;
-  transform: translateX(-50%);
-  border-bottom: 3px solid #8d5749;
-  border-radius: 0 0 1rem 1rem;
-}
-
-.ai-portrait__neck {
-  position: absolute;
-  top: 7.5rem;
-  left: 50%;
-  width: 1.25rem;
-  height: 1.3rem;
-  transform: translateX(-50%);
-  background: #f0bd96;
-}
-
-.ai-portrait__shirt {
-  position: absolute;
-  right: 50%;
-  bottom: 1.1rem;
-  width: 8.3rem;
-  height: 7rem;
-  transform: translateX(50%);
-  border-radius: 2.6rem 2.6rem 1.2rem 1.2rem;
-  background: linear-gradient(180deg, #ffc63a 0%, #e9a72b 100%);
-}
-
-.ai-portrait__arm {
-  position: absolute;
-  bottom: 1.6rem;
-  width: 2rem;
-  height: 6rem;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #f5c59f 0%, #e4ae86 100%);
-}
-
-.ai-portrait__arm--left {
-  left: 0.9rem;
-  transform: rotate(14deg);
-}
-
-.ai-portrait__arm--right {
-  right: 0.9rem;
-  transform: rotate(-14deg);
+.stage-card__scene-video {
+  background: #0c1015;
 }
 
 .stage-card__student-inset {
   position: absolute;
-  right: 0.8rem;
-  bottom: 0.8rem;
-  width: 9rem;
-  aspect-ratio: 1.18 / 1;
-  padding: 0.3rem;
-  border-radius: 1rem;
+  right: 0.95rem;
+  bottom: 1rem;
+  z-index: 2;
+  width: 11.2rem;
+  aspect-ratio: 1.58 / 1;
+  padding: 0.24rem;
+  border-radius: 1.2rem;
   overflow: hidden;
-  border: 2px solid #f38c2f;
-  background: #171b22;
-  box-shadow: 0 14px 26px rgba(25, 28, 37, 0.24);
+  border: 3px solid #f38c2f;
+  background: #050607;
+  box-shadow:
+    0 20px 38px rgba(11, 14, 20, 0.4),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 .stage-card__student-live {
   position: absolute;
-  top: 0.45rem;
-  left: 0.45rem;
+  top: 0.5rem;
+  left: 0.5rem;
   z-index: 1;
-  padding: 0.22rem 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.5rem;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.54);
+  background: rgba(0, 0, 0, 0.74);
   color: white;
-  font-size: 0.58rem;
+  font-size: 0.56rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+.stage-card__student-live-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: #ff4b43;
+  box-shadow: 0 0 0 0.18rem rgba(255, 75, 67, 0.18);
+}
+
+.stage-card__student-live--off {
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+}
+
 .stage-card__student-inset video,
-.stage-card__student-fallback {
+.stage-card__student-frame {
   width: 100%;
   height: 100%;
-  border-radius: 0.75rem;
+  border-radius: 0.92rem;
 }
 
 .stage-card__student-inset video {
+  display: block;
   object-fit: cover;
+  object-position: center;
+  background: #000;
 }
 
-.stage-card__student-fallback {
+.stage-card__student-frame {
   display: grid;
   place-items: center;
-  color: white;
-  font-family: "Syne", sans-serif;
-  font-size: 1.55rem;
+  padding: 1rem;
+  background: #050607;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.72rem;
   font-weight: 700;
-  background: linear-gradient(180deg, #2f3647 0%, #1b202a 100%);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.stage-card__student-frame span {
+  max-width: 5rem;
+  line-height: 1.5;
 }
 
 .quote-card {
@@ -666,7 +621,7 @@
   }
 
   .stage-card__student-inset {
-    width: 7.8rem;
+    width: 8.8rem;
   }
 
   .transcript-stage {

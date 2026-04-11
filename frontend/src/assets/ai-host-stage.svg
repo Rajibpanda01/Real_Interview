@@ -1,0 +1,103 @@
+<svg width="704" height="640" viewBox="0 0 704 640" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="352" y1="0" x2="352" y2="640" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#637287"/>
+      <stop offset="1" stop-color="#EDF1F6"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="352" y1="36" x2="352" y2="448" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#728198"/>
+      <stop offset="1" stop-color="#CFD7E3"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="352" y1="478" x2="352" y2="640" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D5D9E0"/>
+      <stop offset="1" stop-color="#ECEFF4"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="263" y1="90" x2="449" y2="300" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8D5B3E"/>
+      <stop offset="1" stop-color="#4A2C25"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="319" y1="170" x2="389" y2="364" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD9BF"/>
+      <stop offset="1" stop-color="#F1B688"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="286" y1="312" x2="383" y2="560" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F9C629"/>
+      <stop offset="1" stop-color="#D88C09"/>
+    </linearGradient>
+    <linearGradient id="chair" x1="267" y1="325" x2="267" y2="596" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2B4673"/>
+      <stop offset="1" stop-color="#182841"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="704" y2="640" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur-xl" x="0" y="0" width="704" height="640" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feBlend in="SourceGraphic" in2="BackgroundImageFix" mode="normal" result="shape"/>
+      <feGaussianBlur stdDeviation="12" result="effect1_foregroundBlur_1_1"/>
+    </filter>
+    <filter id="shadow" x="121" y="95" width="463" height="491" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="18"/>
+      <feGaussianBlur stdDeviation="18"/>
+      <feComposite in2="hardAlpha" operator="out"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.145098 0 0 0 0 0.184314 0 0 0 0 0.262745 0 0 0 0.26 0"/>
+      <feBlend in2="BackgroundImageFix" mode="normal" result="effect1_dropShadow_1_1"/>
+      <feBlend in="SourceGraphic" in2="effect1_dropShadow_1_1" mode="normal" result="shape"/>
+    </filter>
+  </defs>
+
+  <rect width="704" height="640" rx="40" fill="url(#bg)"/>
+  <rect x="20" y="24" width="664" height="596" rx="34" fill="url(#wall)"/>
+
+  <g filter="url(#blur-xl)" opacity="0.85">
+    <rect x="52" y="76" width="130" height="142" rx="20" fill="white"/>
+    <rect x="534" y="70" width="118" height="230" rx="22" fill="#F5F8FC"/>
+    <rect x="74" y="220" width="180" height="150" rx="18" fill="#F3F5F8"/>
+    <rect x="470" y="252" width="150" height="106" rx="16" fill="#5D6676" opacity="0.35"/>
+    <circle cx="109" cy="260" r="10" fill="#F2994A"/>
+    <circle cx="138" cy="286" r="10" fill="#5AB5A4"/>
+    <circle cx="171" cy="266" r="10" fill="#6C7BFF"/>
+    <circle cx="125" cy="317" r="10" fill="#E86969"/>
+    <circle cx="182" cy="317" r="10" fill="#8BCE83"/>
+  </g>
+
+  <rect x="0" y="470" width="704" height="170" fill="url(#desk)"/>
+  <rect x="0" y="470" width="704" height="16" fill="#9AA6B8" opacity="0.4"/>
+  <rect x="64" y="436" width="70" height="34" rx="10" fill="#D8E1E3"/>
+  <rect x="144" y="436" width="70" height="34" rx="10" fill="#D8E1E3"/>
+  <ellipse cx="98" cy="436" rx="18" ry="26" fill="#85B885"/>
+  <ellipse cx="176" cy="436" rx="18" ry="26" fill="#7AA47D"/>
+  <rect x="76" y="448" width="44" height="28" rx="6" fill="#C4CDD1"/>
+  <rect x="154" y="448" width="44" height="28" rx="6" fill="#C4CDD1"/>
+
+  <g filter="url(#shadow)">
+    <path d="M274 365C274 323.026 308.026 289 350 289H360C408.601 289 448 328.399 448 377V548H274V365Z" fill="url(#chair)"/>
+    <path d="M226 251C226 155.455 303.455 78 399 78C494.545 78 572 155.455 572 251V476H226V251Z" fill="url(#hair)"/>
+    <path d="M258 240C258 149.425 331.425 76 422 76C512.575 76 586 149.425 586 240V292C586 344.575 543.575 387 491 387H353C300.425 387 258 344.575 258 292V240Z" fill="url(#hair)"/>
+    <ellipse cx="390" cy="233" rx="86" ry="104" fill="url(#skin)"/>
+    <path d="M333 219C333 161.01 380.01 114 438 114C495.99 114 543 161.01 543 219V251C543 308.99 495.99 356 438 356C380.01 356 333 308.99 333 251V219Z" fill="url(#skin)"/>
+    <path d="M313 176C329 127 374 96 431 96C489 96 533 128 555 181C527 152 485 137 432 137C383 137 342 150 313 176Z" fill="#6D4638"/>
+    <path d="M352 382C352 347.758 379.758 320 414 320H428C462.242 320 490 347.758 490 382V549H352V382Z" fill="url(#shirt)"/>
+    <path d="M308 377C320.032 333.173 359.887 303 405.333 303H427.667C473.113 303 512.968 333.173 525 377L554 549H279L308 377Z" fill="url(#shirt)"/>
+    <path d="M482 338C500.296 349.899 515 371.355 523 396L554 496L510 506L488 422L471 549H430L439 409C440.637 380.606 455.01 354.394 482 338Z" fill="url(#shirt)"/>
+    <path d="M314 347C286.319 359.786 267.272 385.688 261 417L236 541L193 533L211 423C217.88 380.988 245.354 344.965 285 326L314 347Z" fill="url(#skin)"/>
+    <path d="M442 314H399V281H442V314Z" fill="#F0B28A"/>
+    <ellipse cx="385" cy="226" rx="10" ry="13" fill="white"/>
+    <ellipse cx="482" cy="226" rx="10" ry="13" fill="white"/>
+    <ellipse cx="388" cy="228" rx="5.5" ry="7" fill="#323641"/>
+    <ellipse cx="485" cy="228" rx="5.5" ry="7" fill="#323641"/>
+    <path d="M367 198C379.681 191.016 394.319 190.015 408 195" stroke="#5C3F3A" stroke-linecap="round" stroke-width="7"/>
+    <path d="M462 196C475.453 190.669 490.09 191.705 502 199" stroke="#5C3F3A" stroke-linecap="round" stroke-width="7"/>
+    <path d="M431 252C431.93 268.681 425.457 285.614 412 295" stroke="#D48C66" stroke-linecap="round" stroke-width="5"/>
+    <path d="M387 300C411 321 456 321 481 298" stroke="white" stroke-linecap="round" stroke-width="18"/>
+    <path d="M388 299C412 312 453 313 478 299" stroke="#CB6B5D" stroke-linecap="round" stroke-width="8"/>
+    <path d="M374 338L396 352" stroke="#E9A36F" stroke-linecap="round" stroke-width="6"/>
+    <path d="M468 549C468 521.938 489.938 500 517 500H704V640H468V549Z" fill="#E7EAF0" opacity="0.55"/>
+  </g>
+
+  <rect x="20" y="24" width="664" height="596" rx="34" fill="url(#glass)"/>
+  <rect x="20.5" y="24.5" width="663" height="595" rx="33.5" stroke="white" stroke-opacity="0.72"/>
+</svg>
