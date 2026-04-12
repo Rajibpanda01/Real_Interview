@@ -8,6 +8,7 @@ function Login({
   onSubmit,
   loading = false,
   error = "",
+  notice = "",
 }) {
   return (
     <form className="auth-card" onSubmit={onSubmit}>
@@ -36,6 +37,12 @@ function Login({
         autoComplete="current-password"
         required
       />
+
+      {notice ? (
+        <p className="auth-card__notice" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       {error ? (
         <p className="auth-card__error" role="alert">

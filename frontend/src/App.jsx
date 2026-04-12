@@ -9,6 +9,7 @@ import LoginPage from "./pages/LoginPage";
 import QuestionAnswerInterviewPage from "./pages/QuestionAnswerInterviewPage";
 import { useAuth } from "./hooks/useAuth";
 
+const SIGNUP_HASH = "#signup";
 const LOGIN_HASH = "#login";
 const INTERVIEW_SELECTION_HASH = "#live-interview";
 const VIDEO_INTERVIEW_HASH = "#video-interview";
@@ -18,6 +19,8 @@ const PROTECTED_ROUTES = new Set(["selection", "video", "coding", "question-answ
 
 function getRouteFromHash() {
   switch (window.location.hash) {
+    case SIGNUP_HASH:
+      return "signup";
     case LOGIN_HASH:
       return "login";
     case INTERVIEW_SELECTION_HASH:
@@ -49,12 +52,16 @@ function App() {
 
   useEffect(() => {
     if (!loading && isProtectedRoute && !user && !token) {
-      window.location.hash = LOGIN_HASH;
+      window.location.hash = SIGNUP_HASH;
     }
   }, [isProtectedRoute, loading, token, user]);
 
+  if (route === "signup") {
+    return <LoginPage mode="signup" />;
+  }
+
   if (route === "login") {
-    return <LoginPage />;
+    return <LoginPage mode="login" />;
   }
 
   if (isProtectedRoute && token && !user) {
@@ -71,7 +78,7 @@ function App() {
   }
 
   if (isProtectedRoute && !user) {
-    return <LoginPage />;
+    return <LoginPage mode="signup" />;
   }
 
   if (route === "selection") {

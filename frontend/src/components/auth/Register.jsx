@@ -1,7 +1,14 @@
 import Button from "../common/Button";
 import Input from "../common/Input";
 
-function Register({ form, onChange, onSubmit, loading = false }) {
+function Register({
+  form,
+  onChange,
+  onSubmit,
+  loading = false,
+  error = "",
+  notice = "",
+}) {
   return (
     <form className="auth-card" onSubmit={onSubmit}>
       <div className="auth-card__head">
@@ -46,6 +53,18 @@ function Register({ form, onChange, onSubmit, loading = false }) {
         autoComplete="new-password"
         required
       />
+
+      {notice ? (
+        <p className="auth-card__notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      {error ? (
+        <p className="auth-card__error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <Button type="submit" disabled={loading}>
         {loading ? "Creating account..." : "Register"}

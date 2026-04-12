@@ -64,13 +64,16 @@ function AuthProvider({ children }) {
           setLoading(false);
         }
       },
-      async register(payload) {
+      async register(payload, options = {}) {
+        const { autoLogin = true } = options;
         setLoading(true);
         try {
           const result = await registerUser(payload);
-          setUser(result.user);
-          setToken(result.token);
-          setStoredValue(STORAGE_KEYS.authToken, result.token);
+          if (autoLogin) {
+            setUser(result.user);
+            setToken(result.token);
+            setStoredValue(STORAGE_KEYS.authToken, result.token);
+          }
           return result;
         } finally {
           setLoading(false);

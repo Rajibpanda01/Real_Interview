@@ -681,8 +681,100 @@
   font-size: 1.05rem;
 }
 
+.auth-steps {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1.8rem;
+}
+
+.auth-step {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: start;
+  padding: 1rem 1.05rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(28, 35, 60, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.auth-step span {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: #edf0f9;
+  color: #4b5268;
+  font-family: "Syne", sans-serif;
+  font-weight: 700;
+}
+
+.auth-step strong {
+  display: block;
+  color: #23283a;
+  margin-bottom: 0.18rem;
+}
+
+.auth-step p {
+  margin: 0;
+  color: #70778d;
+  line-height: 1.6;
+}
+
+.auth-step--active {
+  border-color: rgba(143, 109, 255, 0.18);
+  background: linear-gradient(180deg, rgba(250, 247, 255, 0.95) 0%, rgba(255, 250, 243, 0.95) 100%);
+}
+
+.auth-step--active span {
+  background: linear-gradient(135deg, #8f6dff, #ffb06f);
+  color: white;
+}
+
 .auth-panel__actions {
   margin-top: 1.6rem;
+}
+
+.auth-form-stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.auth-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(28, 35, 60, 0.08);
+  box-shadow: 0 16px 40px rgba(56, 67, 117, 0.08);
+}
+
+.auth-switcher__button,
+.auth-link-button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.auth-switcher__button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.8rem 1rem;
+  background: transparent;
+  color: #6a7086;
+  font-weight: 700;
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.auth-switcher__button--active {
+  color: white;
+  background: linear-gradient(135deg, #8f6dff 0%, #ffb06f 100%);
+  box-shadow: 0 12px 24px rgba(180, 111, 255, 0.2);
 }
 
 .auth-card {
@@ -717,6 +809,34 @@
   color: #b64f5f;
   font-size: 0.9rem;
   line-height: 1.55;
+}
+
+.auth-card__notice {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: rgba(48, 154, 122, 0.1);
+  color: #1f7b62;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.auth-footer {
+  margin: 0;
+  text-align: center;
+  color: #70778d;
+}
+
+.auth-link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #7a61ff;
+  font-weight: 700;
+}
+
+.auth-link-button:hover {
+  color: #5e45e1;
 }
 
 .ui-input {

@@ -72,7 +72,7 @@ const startChecklist = [
 
 function LandingPage() {
   const { user, token } = useAuth();
-  const startHref = user || token ? "#live-interview" : "#login";
+  const startHref = user || token ? "#live-interview" : "#signup";
 
   return (
     <main className="landing-shell" id="top">
