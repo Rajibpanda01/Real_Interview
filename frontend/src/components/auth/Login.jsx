@@ -23,6 +23,8 @@ function Login({
         placeholder="student@realinterview.dev"
         value={email}
         onChange={onChange}
+        autoComplete="email"
+        required
       />
       <Input
         label="Password"
@@ -31,10 +33,17 @@ function Login({
         placeholder="Enter your password"
         value={password}
         onChange={onChange}
-        error={error}
+        autoComplete="current-password"
+        required
       />
 
-      <Button href="#" className={loading ? "is-disabled" : ""}>
+      {error ? (
+        <p className="auth-card__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <Button type="submit" disabled={loading}>
         {loading ? "Logging in..." : "Login"}
       </Button>
     </form>

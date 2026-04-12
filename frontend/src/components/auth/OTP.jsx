@@ -16,9 +16,10 @@ function OTP({ value, onChange, onSubmit, loading = false }) {
         value={value}
         onChange={onChange}
         maxLength={6}
+        required
       />
 
-      <Button href="#" className={loading ? "is-disabled" : ""}>
+      <Button type="submit" disabled={loading}>
         {loading ? "Verifying..." : "Verify code"}
       </Button>
     </form>

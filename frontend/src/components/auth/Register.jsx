@@ -15,6 +15,8 @@ function Register({ form, onChange, onSubmit, loading = false }) {
         placeholder="Rajib Panda"
         value={form.full_name}
         onChange={onChange}
+        autoComplete="name"
+        required
       />
       <Input
         label="Email"
@@ -23,6 +25,8 @@ function Register({ form, onChange, onSubmit, loading = false }) {
         placeholder="student@realinterview.dev"
         value={form.email}
         onChange={onChange}
+        autoComplete="email"
+        required
       />
       <Input
         label="Target role"
@@ -30,6 +34,7 @@ function Register({ form, onChange, onSubmit, loading = false }) {
         placeholder="Frontend Developer"
         value={form.target_role}
         onChange={onChange}
+        required
       />
       <Input
         label="Password"
@@ -38,9 +43,11 @@ function Register({ form, onChange, onSubmit, loading = false }) {
         placeholder="Minimum 8 characters"
         value={form.password}
         onChange={onChange}
+        autoComplete="new-password"
+        required
       />
 
-      <Button href="#" className={loading ? "is-disabled" : ""}>
+      <Button type="submit" disabled={loading}>
         {loading ? "Creating account..." : "Register"}
       </Button>
     </form>

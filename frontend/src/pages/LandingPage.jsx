@@ -1,5 +1,6 @@
 import Button from "../components/common/Button";
 import SectionHeading from "../components/common/SectionHeading";
+import { useAuth } from "../hooks/useAuth";
 
 const navLinks = [
   { label: "Features", href: "#features" },
@@ -70,6 +71,9 @@ const startChecklist = [
 ];
 
 function LandingPage() {
+  const { user, token } = useAuth();
+  const startHref = user || token ? "#live-interview" : "#login";
+
   return (
     <main className="landing-shell" id="top">
       <div className="landing-shell__grid" aria-hidden="true" />
@@ -91,8 +95,8 @@ function LandingPage() {
 
           <div className="site-header__actions">
             <span className="site-header__score">350</span>
-            <Button className="site-header__cta" href="#live-interview">
-              Start now
+            <Button className="site-header__cta" href={startHref}>
+              {user ? "Continue" : "Log in"}
             </Button>
           </div>
         </header>
@@ -111,8 +115,9 @@ function LandingPage() {
           </p>
 
           <div className="hero__actions">
-            <Button href="#live-interview">
-              Start interview <span className="button__arrow">→</span>
+            <Button href={startHref}>
+              {user ? "Continue interview" : "Login to start"}{" "}
+              <span className="button__arrow">→</span>
             </Button>
             <Button href="#features" variant="secondary">
               Explore platform
@@ -157,8 +162,9 @@ function LandingPage() {
             </div>
 
             <div className="start-section__actions">
-              <Button href="#live-interview">
-                Start live interview <span className="button__arrow">→</span>
+              <Button href={startHref}>
+                {user ? "Start live interview" : "Login to continue"}{" "}
+                <span className="button__arrow">→</span>
               </Button>
             </div>
           </div>
@@ -259,7 +265,7 @@ function LandingPage() {
                   ))}
                 </div>
                 <Button
-                  href="#live-interview"
+                  href={startHref}
                   variant={plan.featured ? "primary" : "secondary"}
                 >
                   Choose {plan.name}
@@ -313,8 +319,9 @@ function LandingPage() {
               like you would in the real interview.
             </p>
             <div className="cta-panel__actions">
-              <Button href="#live-interview">
-                Start for free <span className="button__arrow">→</span>
+              <Button href={startHref}>
+                {user ? "Start for free" : "Login for free"}{" "}
+                <span className="button__arrow">→</span>
               </Button>
               <Button href="#pricing" variant="secondary">
                 See pricing
