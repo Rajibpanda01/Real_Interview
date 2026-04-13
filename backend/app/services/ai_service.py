@@ -90,8 +90,6 @@ def create_realtime_interview_session(payload):
 def build_gemini_live_config(instructions):
     """Build Gemini Live configuration."""
 
-    transcription_language = current_app.config.get("GEMINI_TRANSCRIPTION_LANGUAGE")
-
     speech_config = {
         "voiceConfig": {
             "prebuiltVoiceConfig": {
@@ -103,9 +101,10 @@ def build_gemini_live_config(instructions):
     if current_app.config.get("GEMINI_LIVE_LANGUAGE_CODE"):
         speech_config["languageCode"] = current_app.config["GEMINI_LIVE_LANGUAGE_CODE"]
 
+    # The current Gemini auth-token schema only accepts an empty
+    # AudioTranscriptionConfig object here; the spoken language is
+    # controlled via speechConfig.languageCode above.
     transcription_config = {}
-    if transcription_language:
-        transcription_config["languageCodes"] = [transcription_language]
 
     return {
         "responseModalities": ["AUDIO"],

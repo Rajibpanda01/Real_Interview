@@ -59,7 +59,9 @@ def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch):
         data["live_config"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"]
         == "Aoede"
     )
-    assert data["kickoff_prompt"].startswith("Begin the interview now.")
+    assert data["live_config"]["inputAudioTranscription"] == {}
+    assert data["live_config"]["outputAudioTranscription"] == {}
+    assert data["kickoff_prompt"].startswith("Start interview.")
 
     fake_client = created_clients[0]
     assert fake_client.api_key == "test-gemini-key"
@@ -73,6 +75,18 @@ def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch):
         fake_client.auth_tokens.last_config["live_connect_constraints"]["config"][
             "systemInstruction"
         ].startswith("You are RealInterview")
+    )
+    assert (
+        "languageCodes"
+        not in fake_client.auth_tokens.last_config["live_connect_constraints"]["config"][
+            "inputAudioTranscription"
+        ]
+    )
+    assert (
+        "languageCodes"
+        not in fake_client.auth_tokens.last_config["live_connect_constraints"]["config"][
+            "outputAudioTranscription"
+        ]
     )
     assert fake_client.auth_tokens.last_config["expire_time"] > datetime.now(timezone.utc)
 
@@ -98,4 +112,4 @@ def test_feedback_summary_flags_short_answers():
         }
     )
 
-    assert any("Responses were brief" in gap for gap in summary["gaps"])
+    assert any("Responses are too short." in gap for gap in summary["gaps"])

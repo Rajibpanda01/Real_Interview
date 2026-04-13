@@ -11,6 +11,26 @@ from app.utils.response import success_response
 def register_blueprints(app):
     """Register application blueprints."""
 
+    @app.get("/")
+    def index():
+        """Helpful backend landing route for local development."""
+        return success_response(
+            data={
+                "service": "real-interview-backend",
+                "status": "ok",
+                "message": "Backend is running. Use the API routes below.",
+                "endpoints": {
+                    "health": "/api/health",
+                    "auth": "/api/auth",
+                    "users": "/api/users",
+                    "interview": "/api/interview",
+                    "questions": "/api/questions",
+                    "ai": "/api/ai",
+                },
+            },
+            message="Backend is running.",
+        )
+
     @app.get("/api/health")
     def health_check():
         """Lightweight health endpoint for local verification."""
