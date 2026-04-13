@@ -13,8 +13,8 @@ function Login({
   return (
     <form className="auth-card" onSubmit={onSubmit}>
       <div className="auth-card__head">
-        <p>Welcome back</p>
-        <h2>Log in to continue your interview practice</h2>
+        <p>Existing user login</p>
+        <h2>Use your email and password to continue</h2>
       </div>
 
       <Input
@@ -25,6 +25,7 @@ function Login({
         value={email}
         onChange={onChange}
         autoComplete="email"
+        helperText="Enter the email you used during signup."
         required
       />
       <Input
@@ -35,6 +36,7 @@ function Login({
         value={password}
         onChange={onChange}
         autoComplete="current-password"
+        helperText="Old users only need email and password here."
         required
       />
 

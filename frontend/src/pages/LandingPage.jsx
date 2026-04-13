@@ -72,7 +72,7 @@ const startChecklist = [
 
 function LandingPage() {
   const { user, token } = useAuth();
-  const startHref = user || token ? "#live-interview" : "#signup";
+  const startHref = user || token ? "#live-interview" : "#login";
 
   return (
     <main className="landing-shell" id="top">
@@ -116,7 +116,7 @@ function LandingPage() {
 
           <div className="hero__actions">
             <Button href={startHref}>
-              {user ? "Continue interview" : "Login to start"}{" "}
+              {user ? "Continue interview" : "Log in to start"}{" "}
               <span className="button__arrow">→</span>
             </Button>
             <Button href="#features" variant="secondary">
@@ -163,7 +163,7 @@ function LandingPage() {
 
             <div className="start-section__actions">
               <Button href={startHref}>
-                {user ? "Start live interview" : "Login to continue"}{" "}
+                {user ? "Start live interview" : "Log in to continue"}{" "}
                 <span className="button__arrow">→</span>
               </Button>
             </div>

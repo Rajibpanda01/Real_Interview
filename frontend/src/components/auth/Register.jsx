@@ -12,8 +12,8 @@ function Register({
   return (
     <form className="auth-card" onSubmit={onSubmit}>
       <div className="auth-card__head">
-        <p>Create account</p>
-        <h2>Start preparing with AI-powered mock interviews</h2>
+        <p>New user sign up</p>
+        <h2>Create your account first, then log in</h2>
       </div>
 
       <Input
@@ -33,14 +33,7 @@ function Register({
         value={form.email}
         onChange={onChange}
         autoComplete="email"
-        required
-      />
-      <Input
-        label="Target role"
-        name="target_role"
-        placeholder="Frontend Developer"
-        value={form.target_role}
-        onChange={onChange}
+        helperText="Use this email later when you log in."
         required
       />
       <Input
@@ -51,6 +44,7 @@ function Register({
         value={form.password}
         onChange={onChange}
         autoComplete="new-password"
+        helperText="After signup, use this same password on the login page."
         required
       />
 
@@ -67,7 +61,7 @@ function Register({
       ) : null}
 
       <Button type="submit" disabled={loading}>
-        {loading ? "Creating account..." : "Register"}
+        {loading ? "Creating account..." : "Sign up"}
       </Button>
     </form>
   );

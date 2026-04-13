@@ -52,7 +52,7 @@ function App() {
 
   useEffect(() => {
     if (!loading && isProtectedRoute && !user && !token) {
-      window.location.hash = SIGNUP_HASH;
+      window.location.hash = LOGIN_HASH;
     }
   }, [isProtectedRoute, loading, token, user]);
 
@@ -78,7 +78,7 @@ function App() {
   }
 
   if (isProtectedRoute && !user) {
-    return <LoginPage mode="signup" />;
+    return <LoginPage mode="login" />;
   }
 
   if (route === "selection") {

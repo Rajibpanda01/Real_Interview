@@ -10,14 +10,13 @@ const DEFAULT_REDIRECT_HASH = "#live-interview";
 const SIGNUP_HASH = "#signup";
 const LOGIN_HASH = "#login";
 
-function LoginPage({ mode = "signup" }) {
+function LoginPage({ mode = "login" }) {
   const { login, register, loading, user, token } = useAuth();
   const [activeMode, setActiveMode] = useState(mode);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [registerForm, setRegisterForm] = useState({
     full_name: "",
     email: "",
-    target_role: "",
     password: "",
   });
   const [error, setError] = useState("");
@@ -113,15 +112,15 @@ function LoginPage({ mode = "signup" }) {
         <section className="auth-layout">
           <div className="auth-panel">
             <p className="auth-panel__eyebrow">
-              {isSignup ? "Create your account first" : "Login to continue"}
+              {isSignup ? "New here? Create your account" : "Existing user login"}
             </p>
             <h1 className="auth-panel__title">
-              {isSignup ? "Sign up, then log in to start" : "Log in with email and password"}
+              {isSignup ? "Create an account for new users" : "Log in with email and password"}
             </h1>
             <p className="auth-panel__description">
               {isSignup
-                ? "Create your profile, then log in and continue into the interview dashboard."
-                : "Use your registered email and password to continue into the interview dashboard."}
+                ? "Use sign up once to create your account. After that, log in with the same email and password."
+                : "If you already have an account, just enter your email and password to continue."}
             </p>
 
             <div className="auth-steps" aria-label="Auth steps">
@@ -129,14 +128,14 @@ function LoginPage({ mode = "signup" }) {
                 <span>1</span>
                 <div>
                   <strong>Sign up</strong>
-                  <p>Create your account with name, email, role, and password.</p>
+                  <p>New users create an account with name, email, and password.</p>
                 </div>
               </div>
               <div className={`auth-step${!isSignup ? " auth-step--active" : ""}`}>
                 <span>2</span>
                 <div>
                   <strong>Log in</strong>
-                  <p>Use the same email and password to open your interview flow.</p>
+                  <p>Existing users only need their email and password.</p>
                 </div>
               </div>
             </div>
@@ -216,7 +215,7 @@ function LoginPage({ mode = "signup" }) {
                       className="auth-link-button"
                       onClick={() => switchMode("signup")}
                     >
-                      Sign up first
+                      Create account
                     </button>
                   </p>
                 </>
