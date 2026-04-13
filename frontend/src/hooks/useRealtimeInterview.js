@@ -143,6 +143,8 @@ export function useRealtimeInterview() {
   const [candidateSpeaking, setCandidateSpeaking] = useState(false);
   const [assistantResponding, setAssistantResponding] = useState(false);
   const [hasLocalVideo, setHasLocalVideo] = useState(false);
+  const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
   const [sessionSeconds, setSessionSeconds] = useState(0);
 
   const remoteAudioRef = useRef(null);
@@ -453,6 +455,8 @@ export function useRealtimeInterview() {
     candidateDraftIdRef.current = "";
     assistantDraftIdRef.current = "";
     setHasLocalVideo(false);
+    setMicrophoneEnabled(false);
+    setCameraEnabled(false);
 
     if (shouldResetIndicators) {
       setCandidateSpeaking(false);
@@ -572,6 +576,8 @@ export function useRealtimeInterview() {
 
       localStreamRef.current = localStream;
       setHasLocalVideo(localStream.getVideoTracks().length > 0);
+      setMicrophoneEnabled(localStream.getAudioTracks().some((track) => track.enabled));
+      setCameraEnabled(localStream.getVideoTracks().some((track) => track.enabled));
 
       setStatus("connecting");
       pushEvent("setup", "Creating a secure Gemini Live interview session.");
@@ -650,14 +656,56 @@ export function useRealtimeInterview() {
     }
   }
 
+  function toggleMicrophone() {
+    const localStream = localStreamRef.current;
+    if (!localStream) {
+      return;
+    }
+
+    const audioTracks = localStream.getAudioTracks();
+    if (!audioTracks.length) {
+      setMicrophoneEnabled(false);
+      return;
+    }
+
+    const nextEnabled = !audioTracks.every((track) => track.enabled);
+    audioTracks.forEach((track) => {
+      track.enabled = nextEnabled;
+    });
+    setMicrophoneEnabled(nextEnabled);
+    pushEvent("microphone", nextEnabled ? "Microphone turned on." : "Microphone muted.");
+  }
+
+  function toggleCamera() {
+    const localStream = localStreamRef.current;
+    if (!localStream) {
+      return;
+    }
+
+    const videoTracks = localStream.getVideoTracks();
+    if (!videoTracks.length) {
+      setCameraEnabled(false);
+      return;
+    }
+
+    const nextEnabled = !videoTracks.every((track) => track.enabled);
+    videoTracks.forEach((track) => {
+      track.enabled = nextEnabled;
+    });
+    setCameraEnabled(nextEnabled);
+    pushEvent("camera", nextEnabled ? "Camera turned on." : "Camera turned off.");
+  }
+
   return {
     assistantResponding,
+    cameraEnabled,
     candidateSpeaking,
     error,
     events,
     hasLocalVideo,
     localVideoRef,
     messages,
+    microphoneEnabled,
     remoteAudioRef,
     requestWrapUp,
     sessionInfo,
@@ -665,5 +713,7 @@ export function useRealtimeInterview() {
     startInterview,
     status,
     stopInterview: disconnect,
+    toggleCamera,
+    toggleMicrophone,
   };
 }

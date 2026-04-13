@@ -1,5 +1,6 @@
 import Button from "../components/common/Button";
 import SectionHeading from "../components/common/SectionHeading";
+import aiHostPortrait from "../assets/impage.webp";
 import { useAuth } from "../hooks/useAuth";
 
 const navLinks = [
@@ -181,11 +182,11 @@ function LandingPage() {
             <div className="start-preview-card__stage">
               <div className="stage-tile stage-tile--ai">
                 <div className="stage-tile__portrait stage-tile__portrait--ai">
-                  <div className="portrait portrait--ai">
-                    <div className="portrait__halo" />
-                    <div className="portrait__head" />
-                    <div className="portrait__body" />
-                  </div>
+                  <img
+                    alt="AI interviewer"
+                    className="stage-tile__portrait-image"
+                    src={aiHostPortrait}
+                  />
                 </div>
                 <div className="stage-tile__meta">
                   <strong>AI Interviewer</strong>
