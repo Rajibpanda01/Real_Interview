@@ -29,16 +29,17 @@ function normalizeRealtimeMessage(message, fallbackMessage) {
   return text;
 }
 
-export async function createRealtimeInterviewSession(payload) {
+export async function createRealtimeInterviewSession(payload, token) {
   const response = await fetch("/api/ai/realtime/session", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(payload),
   });
-  
-    let data = null;
+
+  let data = null;
   try {
     data = await response.json();
   } catch (error) {
@@ -56,4 +57,3 @@ export async function createRealtimeInterviewSession(payload) {
 
   return data.data;
 }
-

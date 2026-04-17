@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from app.services import ai_service
 
 
-def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch):
+def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch, auth_headers):
     """Realtime session creation returns a Gemini Live auth token payload."""
 
     created_clients = []
@@ -38,6 +38,7 @@ def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch):
 
     response = client.post(
         "/api/ai/realtime/session",
+        headers=auth_headers,
         json={
             "candidateName": "Rajib",
             "role": "Frontend Developer",
@@ -129,11 +130,11 @@ def test_realtime_status_reports_missing_backend_key(client, app):
     assert payload["data"]["missing"] == ["GEMINI_API_KEY"]
 
 
-def test_realtime_session_requires_gemini_key(client, app):
+def test_realtime_session_requires_gemini_key(client, app, auth_headers):
     """Realtime session creation fails cleanly without a backend Gemini key."""
     app.config["GEMINI_API_KEY"] = ""
 
-    response = client.post("/api/ai/realtime/session", json={})
+    response = client.post("/api/ai/realtime/session", headers=auth_headers, json={})
 
     assert response.status_code == 503
     assert response.get_json()["success"] is False
@@ -141,7 +142,9 @@ def test_realtime_session_requires_gemini_key(client, app):
     assert response.get_json()["details"]["code"] == "gemini_api_key_missing"
 
 
-def test_realtime_session_surfaces_expired_gemini_key_cleanly(client, app, monkeypatch):
+def test_realtime_session_surfaces_expired_gemini_key_cleanly(
+    client, app, monkeypatch, auth_headers
+):
     """Realtime session creation should hide the raw Gemini API error payload."""
 
     class FakeAuthTokens:
@@ -157,7 +160,7 @@ def test_realtime_session_surfaces_expired_gemini_key_cleanly(client, app, monke
     monkeypatch.setattr(ai_service.genai, "Client", FakeClient)
     app.config["GEMINI_API_KEY"] = "expired-test-key"
 
-    response = client.post("/api/ai/realtime/session", json={})
+    response = client.post("/api/ai/realtime/session", headers=auth_headers, json={})
 
     assert response.status_code == 503
     payload = response.get_json()
@@ -166,8 +169,10 @@ def test_realtime_session_surfaces_expired_gemini_key_cleanly(client, app, monke
     assert payload["details"]["code"] == "gemini_api_key_expired"
 
 
-def test_realtime_session_falls_back_to_direct_key_in_development(client, app, monkeypatch):
-    """Development mode can return the real API key when token minting is rejected."""
+def test_realtime_session_falls_back_to_direct_key_for_authenticated_requests(
+    client, app, monkeypatch, auth_headers
+):
+    """Authenticated requests can fall back to the direct API key when needed."""
 
     class FakeAuthTokens:
         def create(self, *, config=None):
@@ -180,16 +185,24 @@ def test_realtime_session_falls_back_to_direct_key_in_development(client, app, m
     monkeypatch.setattr(ai_service.genai, "Client", FakeClient)
     app.config.update(
         GEMINI_API_KEY="live-api-key-for-dev",
-        ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK=True,
     )
 
-    response = client.post("/api/ai/realtime/session", json={})
+    response = client.post("/api/ai/realtime/session", headers=auth_headers, json={})
 
     assert response.status_code == 201
     payload = response.get_json()
     assert payload["success"] is True
     assert payload["data"]["client_secret"] == "live-api-key-for-dev"
     assert payload["data"]["auth_mode"] == "direct_api_key_fallback"
+
+
+def test_realtime_session_requires_authentication(client):
+    """Realtime session creation should require a logged-in user."""
+
+    response = client.post("/api/ai/realtime/session", json={})
+
+    assert response.status_code == 401
+    assert response.get_json()["success"] is False
 
 
 def test_feedback_summary_flags_short_answers():

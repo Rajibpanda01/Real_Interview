@@ -139,7 +139,7 @@ def _classify_gemini_session_error(exc):
 # ==============================
 # 🔹 CREATE LIVE INTERVIEW SESSION
 # ==============================
-def create_realtime_interview_session(payload):
+def create_realtime_interview_session(payload, *, allow_direct_api_key_fallback=False):
     """Create a short-lived Gemini Live session for a live interview."""
 
     status = get_realtime_interview_status()
@@ -188,10 +188,13 @@ def create_realtime_interview_session(payload):
         )
     except Exception as exc:
         classified_error = _classify_gemini_session_error(exc)
-        if _allow_direct_api_key_fallback() and classified_error.code in {
-            "gemini_live_token_invalid_argument",
-            "gemini_live_session_failed",
-        }:
+        if (
+            (allow_direct_api_key_fallback or _allow_direct_api_key_fallback())
+            and classified_error.code in {
+                "gemini_live_token_invalid_argument",
+                "gemini_live_session_failed",
+            }
+        ):
             return _build_realtime_session_payload(
                 client_secret=api_key,
                 interview_context=interview_context,

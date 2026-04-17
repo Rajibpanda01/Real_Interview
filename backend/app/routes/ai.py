@@ -2,6 +2,7 @@
 
 from flask import Blueprint, request
 
+from app.middleware.auth_middleware import require_auth
 from app.services.ai_service import (
     RealtimeInterviewError,
     create_interview_preview,
@@ -28,6 +29,7 @@ def realtime_status():
 
 
 @ai_bp.post("/realtime/session")
+@require_auth()
 def create_realtime_session():
     """Create a short-lived Gemini Live auth token for the interview room."""
     payload = request.get_json(silent=True) or {}
@@ -44,7 +46,10 @@ def create_realtime_session():
         )
 
     try:
-        session_payload = create_realtime_interview_session(payload)
+        session_payload = create_realtime_interview_session(
+            payload,
+            allow_direct_api_key_fallback=True,
+        )
     except ValueError as exc:
         return error_response(str(exc), status=400)
     except RealtimeInterviewError as exc:

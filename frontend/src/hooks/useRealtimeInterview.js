@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { useEffect, useRef, useState } from "react";
 
+import { useAuth } from "./useAuth";
 import { createRealtimeInterviewSession } from "../services/realtimeApi";
 
 const INPUT_SAMPLE_RATE = 16000;
@@ -165,6 +166,7 @@ function normalizeRealtimeUiError(message) {
 }
 
 export function useRealtimeInterview() {
+  const { token } = useAuth();
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [messages, setMessages] = useState([]);
@@ -612,7 +614,7 @@ export function useRealtimeInterview() {
       setStatus("connecting");
       pushEvent("setup", "Creating a secure Gemini Live interview session.");
 
-      const session = await createRealtimeInterviewSession(formValues);
+      const session = await createRealtimeInterviewSession(formValues, token);
       setSessionInfo(session);
 
       const ai = new GoogleGenAI({
