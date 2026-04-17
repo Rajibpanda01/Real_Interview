@@ -134,6 +134,36 @@ function buildUserTurn(text) {
   };
 }
 
+function normalizeRealtimeUiError(message) {
+  const text = String(message || "").trim();
+  const normalized = text.toLowerCase();
+
+  if (!text) {
+    return "Unable to start the live interview.";
+  }
+
+  if (normalized.includes("api key expired")) {
+    return "Gemini Live is unavailable because the backend API key has expired. Update GEMINI_API_KEY in backend/.env and restart the backend.";
+  }
+
+  if (
+    normalized.includes("api key not valid") ||
+    normalized.includes("invalid api key") ||
+    normalized.includes("api_key_invalid")
+  ) {
+    return "Gemini Live is unavailable because the backend API key is invalid. Update GEMINI_API_KEY in backend/.env and restart the backend.";
+  }
+
+  if (
+    normalized.includes("invalid_argument") ||
+    normalized.includes("request contains an invalid argument")
+  ) {
+    return "Gemini Live rejected the current room setup. Refresh and try again. If it keeps happening, update the backend Live model or audio settings.";
+  }
+
+  return text;
+}
+
 export function useRealtimeInterview() {
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
@@ -605,8 +635,9 @@ export function useRealtimeInterview() {
               connectionError?.message ||
               connectionError?.error?.message ||
               "Gemini Live encountered an error.";
-            setError(detail);
-            pushEvent("error", detail);
+            const friendlyDetail = normalizeRealtimeUiError(detail);
+            setError(friendlyDetail);
+            pushEvent("error", friendlyDetail);
           },
           onclose: () => {
             pushEvent("channel", "Interview channel closed.");
@@ -632,7 +663,11 @@ export function useRealtimeInterview() {
     } catch (connectionError) {
       clearConnectionArtifacts();
       setStatus("error");
-      setError(connectionError.message || "Unable to start the live interview.");
+      setError(
+        normalizeRealtimeUiError(
+          connectionError.message || "Unable to start the live interview.",
+        ),
+      );
     }
   }
 

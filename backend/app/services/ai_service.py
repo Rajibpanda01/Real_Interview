@@ -14,15 +14,143 @@ from app.utils.validators import coerce_positive_int, parse_list_field
 GEMINI_API_VERSION = "v1alpha"
 
 
+class RealtimeInterviewError(RuntimeError):
+    """Typed realtime interview error with an HTTP status for the route layer."""
+
+    def __init__(self, message, *, status_code=500, code=None):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+        self.code = code
+
+
+def _build_realtime_session_payload(
+    *,
+    client_secret,
+    interview_context,
+    live_config,
+    kickoff_prompt,
+    auth_mode="ephemeral_token",
+):
+    """Return a frontend-ready realtime session payload."""
+
+    return {
+        "client_secret": client_secret,
+        "auth_mode": auth_mode,
+        "session": {
+            "provider": "gemini",
+            "provider_label": "Gemini Live",
+            "model": current_app.config.get("GEMINI_LIVE_MODEL"),
+            "audio": {
+                "output": {
+                    "voice": current_app.config.get("GEMINI_LIVE_VOICE"),
+                }
+            },
+        },
+        "live_config": live_config,
+        "kickoff_prompt": kickoff_prompt,
+        "context": interview_context,
+    }
+
+
+def get_realtime_interview_status():
+    """Return whether Gemini Live is configured for this backend."""
+
+    api_key = (current_app.config.get("GEMINI_API_KEY") or "").strip()
+
+    if api_key:
+        return {
+            "available": True,
+            "provider": "gemini",
+            "provider_label": "Gemini Live",
+            "message": "Live AI interview is ready on this machine.",
+        }
+
+    return {
+        "available": False,
+        "provider": "gemini",
+        "provider_label": "Gemini Live",
+        "message": (
+            "Live AI interview is not configured on this machine. "
+            "Add GEMINI_API_KEY to backend/.env and restart the backend."
+        ),
+        "missing": ["GEMINI_API_KEY"],
+    }
+
+
+def _allow_direct_api_key_fallback():
+    """Whether local development may expose the real Gemini key to the client."""
+
+    return bool(current_app.config.get("ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK"))
+
+
+def _get_configured_live_language():
+    """Return the configured preferred spoken language code, if any."""
+
+    return (current_app.config.get("GEMINI_LIVE_LANGUAGE_CODE") or "").strip()
+
+
+def _classify_gemini_session_error(exc):
+    """Turn Gemini SDK failures into short setup guidance for the UI."""
+
+    raw_message = str(exc).strip()
+    normalized = raw_message.lower()
+
+    if "api key expired" in normalized:
+        return RealtimeInterviewError(
+            (
+                "Gemini Live is unavailable because the backend API key has expired. "
+                "Update GEMINI_API_KEY in backend/.env and restart the backend."
+            ),
+            status_code=503,
+            code="gemini_api_key_expired",
+        )
+
+    if (
+        "api key not valid" in normalized
+        or "invalid api key" in normalized
+        or "api_key_invalid" in normalized
+        or "permission denied" in normalized
+        or "authentication" in normalized
+    ):
+        return RealtimeInterviewError(
+            (
+                "Gemini Live is unavailable because the backend API key is invalid. "
+                "Update GEMINI_API_KEY in backend/.env and restart the backend."
+            ),
+            status_code=503,
+            code="gemini_api_key_invalid",
+        )
+
+    if "invalid argument" in normalized:
+        return RealtimeInterviewError(
+            "Gemini Live token creation failed because the token request was rejected.",
+            status_code=502,
+            code="gemini_live_token_invalid_argument",
+        )
+
+    return RealtimeInterviewError(
+        "Gemini Live session creation failed. Check the backend Gemini setup and try again.",
+        status_code=502,
+        code="gemini_live_session_failed",
+    )
+
+
 # ==============================
 # 🔹 CREATE LIVE INTERVIEW SESSION
 # ==============================
 def create_realtime_interview_session(payload):
     """Create a short-lived Gemini Live session for a live interview."""
 
+    status = get_realtime_interview_status()
+    if not status["available"]:
+        raise RealtimeInterviewError(
+            status["message"],
+            status_code=503,
+            code="gemini_api_key_missing",
+        )
+
     api_key = current_app.config.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("❌ GEMINI_API_KEY is missing on the backend.")
 
     # Normalize data
     interview_context = normalize_interview_context(payload)
@@ -59,29 +187,37 @@ def create_realtime_interview_session(payload):
             }
         )
     except Exception as exc:
-        raise RuntimeError(f"❌ Gemini Live session creation failed: {exc}") from exc
+        classified_error = _classify_gemini_session_error(exc)
+        if _allow_direct_api_key_fallback() and classified_error.code in {
+            "gemini_live_token_invalid_argument",
+            "gemini_live_session_failed",
+        }:
+            return _build_realtime_session_payload(
+                client_secret=api_key,
+                interview_context=interview_context,
+                live_config=live_config,
+                kickoff_prompt=kickoff_prompt,
+                auth_mode="direct_api_key_fallback",
+            )
+        raise classified_error from exc
 
     client_secret = getattr(auth_token, "name", None)
     if not client_secret:
-        raise RuntimeError("❌ Gemini did not return an auth token.")
+        raise RealtimeInterviewError(
+            "Gemini did not return an auth token.",
+            status_code=502,
+            code="gemini_missing_auth_token",
+        )
 
-    return {
-        "client_secret": client_secret,
-        "expires_at": expire_time.isoformat(),
-        "session": {
-            "provider": "gemini",
-            "provider_label": "Gemini Live",
-            "model": current_app.config.get("GEMINI_LIVE_MODEL"),
-            "audio": {
-                "output": {
-                    "voice": current_app.config.get("GEMINI_LIVE_VOICE"),
-                }
-            },
-        },
-        "live_config": live_config,
-        "kickoff_prompt": kickoff_prompt,
-        "context": interview_context,
-    }
+    payload = _build_realtime_session_payload(
+        client_secret=client_secret,
+        interview_context=interview_context,
+        live_config=live_config,
+        kickoff_prompt=kickoff_prompt,
+        auth_mode="ephemeral_token",
+    )
+    payload["expires_at"] = expire_time.isoformat()
+    return payload
 
 
 # ==============================
@@ -98,12 +234,8 @@ def build_gemini_live_config(instructions):
         }
     }
 
-    if current_app.config.get("GEMINI_LIVE_LANGUAGE_CODE"):
-        speech_config["languageCode"] = current_app.config["GEMINI_LIVE_LANGUAGE_CODE"]
-
-    # The current Gemini auth-token schema only accepts an empty
-    # AudioTranscriptionConfig object here; the spoken language is
-    # controlled via speechConfig.languageCode above.
+    # Gemini's current Live API guidance for native audio models is to let the
+    # model infer the spoken language instead of forcing speechConfig.languageCode.
     transcription_config = {}
 
     return {
@@ -269,6 +401,20 @@ def normalize_interview_context(payload):
 def build_interviewer_instructions(context):
     """System prompt for AI interviewer."""
 
+    preferred_language = _get_configured_live_language()
+    rules = [
+        "Ask one question at a time",
+        "Keep answers short",
+        "Give hints only when asked",
+    ]
+
+    if preferred_language:
+        rules.append(
+            f"Reply in {preferred_language} unless the candidate clearly switches languages"
+        )
+
+    formatted_rules = "\n".join(f"- {rule}" for rule in rules)
+
     return textwrap.dedent(f"""
         You are RealInterview, an AI interviewer.
 
@@ -277,9 +423,7 @@ def build_interviewer_instructions(context):
         Topics: {context["focus_topics"]}
 
         Rules:
-        - Ask one question at a time
-        - Keep answers short
-        - Give hints only when asked
+        {formatted_rules}
     """).strip()
 
 

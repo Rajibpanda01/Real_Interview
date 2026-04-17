@@ -59,9 +59,11 @@ def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch):
         data["live_config"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"]
         == "Aoede"
     )
+    assert "languageCode" not in data["live_config"]["speechConfig"]
     assert data["live_config"]["inputAudioTranscription"] == {}
     assert data["live_config"]["outputAudioTranscription"] == {}
     assert data["kickoff_prompt"].startswith("Start interview.")
+    assert "Reply in en-US" in data["live_config"]["systemInstruction"]
 
     fake_client = created_clients[0]
     assert fake_client.api_key == "test-gemini-key"
@@ -88,7 +90,43 @@ def test_create_realtime_session_uses_gemini_token(client, app, monkeypatch):
             "outputAudioTranscription"
         ]
     )
+    assert (
+        "languageCode"
+        not in fake_client.auth_tokens.last_config["live_connect_constraints"]["config"][
+            "speechConfig"
+        ]
+    )
     assert fake_client.auth_tokens.last_config["expire_time"] > datetime.now(timezone.utc)
+
+
+def test_build_interviewer_instructions_skips_language_rule_without_setting(app):
+    """Instructions should omit language forcing when no language is configured."""
+
+    app.config["GEMINI_LIVE_LANGUAGE_CODE"] = ""
+
+    with app.app_context():
+        instructions = ai_service.build_interviewer_instructions(
+            {
+                "candidate_name": "Rajib",
+                "role": "Frontend Developer",
+                "focus_topics": "React, JavaScript, APIs",
+            }
+        )
+
+    assert "Reply in" not in instructions
+
+
+def test_realtime_status_reports_missing_backend_key(client, app):
+    """Realtime status should explain when Gemini is not configured."""
+    app.config["GEMINI_API_KEY"] = ""
+
+    response = client.get("/api/ai/realtime/status")
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["success"] is True
+    assert payload["data"]["available"] is False
+    assert payload["data"]["missing"] == ["GEMINI_API_KEY"]
 
 
 def test_realtime_session_requires_gemini_key(client, app):
@@ -97,9 +135,61 @@ def test_realtime_session_requires_gemini_key(client, app):
 
     response = client.post("/api/ai/realtime/session", json={})
 
-    assert response.status_code == 500
+    assert response.status_code == 503
     assert response.get_json()["success"] is False
     assert "GEMINI_API_KEY" in response.get_json()["message"]
+    assert response.get_json()["details"]["code"] == "gemini_api_key_missing"
+
+
+def test_realtime_session_surfaces_expired_gemini_key_cleanly(client, app, monkeypatch):
+    """Realtime session creation should hide the raw Gemini API error payload."""
+
+    class FakeAuthTokens:
+        def create(self, *, config=None):
+            raise Exception(
+                "400 INVALID_ARGUMENT: API key expired. Please renew the API key."
+            )
+
+    class FakeClient:
+        def __init__(self, api_key=None, http_options=None):
+            self.auth_tokens = FakeAuthTokens()
+
+    monkeypatch.setattr(ai_service.genai, "Client", FakeClient)
+    app.config["GEMINI_API_KEY"] = "expired-test-key"
+
+    response = client.post("/api/ai/realtime/session", json={})
+
+    assert response.status_code == 503
+    payload = response.get_json()
+    assert payload["success"] is False
+    assert "backend API key has expired" in payload["message"]
+    assert payload["details"]["code"] == "gemini_api_key_expired"
+
+
+def test_realtime_session_falls_back_to_direct_key_in_development(client, app, monkeypatch):
+    """Development mode can return the real API key when token minting is rejected."""
+
+    class FakeAuthTokens:
+        def create(self, *, config=None):
+            raise Exception("400 INVALID_ARGUMENT. Request contains an invalid argument.")
+
+    class FakeClient:
+        def __init__(self, api_key=None, http_options=None):
+            self.auth_tokens = FakeAuthTokens()
+
+    monkeypatch.setattr(ai_service.genai, "Client", FakeClient)
+    app.config.update(
+        GEMINI_API_KEY="live-api-key-for-dev",
+        ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK=True,
+    )
+
+    response = client.post("/api/ai/realtime/session", json={})
+
+    assert response.status_code == 201
+    payload = response.get_json()
+    assert payload["success"] is True
+    assert payload["data"]["client_secret"] == "live-api-key-for-dev"
+    assert payload["data"]["auth_mode"] == "direct_api_key_fallback"
 
 
 def test_feedback_summary_flags_short_answers():
