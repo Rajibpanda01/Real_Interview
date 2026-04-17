@@ -1,0 +1,52 @@
+services:
+  - name: real-interview-backend
+    type: web
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m gunicorn -c gunicorn.conf.py wsgi:app
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    numInstances: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ACCESS_TOKEN_MAX_AGE
+        value: "86400"
+      - key: ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        fromService:
+          type: web
+          name: real-interview-frontend
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: real-interview-frontend
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SOCKET_CORS_ORIGINS
+        fromService:
+          type: web
+          name: real-interview-frontend
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - name: real-interview-frontend
+    type: web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: real-interview-backend
+          envVarKey: RENDER_EXTERNAL_URL

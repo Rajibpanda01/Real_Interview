@@ -20,11 +20,11 @@ from app.sockets import init_socketio
 def create_app():
     """Create and configure the Flask app."""
     app = Flask(__name__)
-    env_name = os.getenv("APP_ENV", "development")
+    env_name = os.getenv("APP_ENV", "production")
     app.config.from_object(config_by_name.get(env_name, config_by_name["development"]))
     app.config["JSON_SORT_KEYS"] = False
 
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    CORS(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
     register_blueprints(app)
     register_error_handlers(app)
     init_socketio(app)

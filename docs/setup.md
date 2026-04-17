@@ -19,6 +19,15 @@
 6. `python3 run.py`
 7. Open `http://127.0.0.1:5000/api/health` to confirm the backend is running
 
+If `GEMINI_API_KEY` is not set, the backend still runs and the Coding/MCQ
+flows remain available. The Live AI interview button stays disabled until that
+key is added and the backend is restarted.
+
+For localhost development, `ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK=true` lets the
+backend return the real Gemini API key to the browser if ephemeral token
+creation fails. This is useful for local testing only and should not be used in
+production deployments.
+
 To enable a talking AI face in the interview room:
 
 - D-ID:
@@ -50,3 +59,33 @@ The Docker setup uses:
 - [docker-compose.yml](/Users/rajibpanda/Desktop/real%20interview/docker-compose.yml) to run both services together
 
 The live interview room uses the Flask endpoint at `/api/ai/realtime/session` to mint a short-lived Gemini Live auth token, and the browser then opens the secure Gemini Live session directly.
+
+## Backend Deployment
+
+To deploy only the backend on a hosting platform:
+
+1. Use [backend](/Users/rajibpanda/Desktop/real%20interview/backend) as the app root
+2. Build with `pip install -r requirements.txt`
+3. Start with `python -m gunicorn -c gunicorn.conf.py wsgi:app`
+4. Configure the health check path as `/api/health`
+
+If the platform only deploys from the repository root, use:
+
+- Build: `pip install -r backend/requirements.txt`
+- Start: `python -m gunicorn --chdir backend -c backend/gunicorn.conf.py wsgi:app`
+
+Recommended production environment variables:
+
+- `APP_ENV=production`
+- `SECRET_KEY`
+- `JWT_SECRET`
+- `FRONTEND_URL=https://your-frontend-domain`
+- `CORS_ORIGINS=https://your-frontend-domain`
+- `SOCKET_CORS_ORIGINS=https://your-frontend-domain`
+- `GEMINI_API_KEY` if you want the live Gemini interview flow
+
+Helpful deployment files:
+
+- [backend/gunicorn.conf.py](/Users/rajibpanda/Desktop/real%20interview/backend/gunicorn.conf.py)
+- [backend/Procfile](/Users/rajibpanda/Desktop/real%20interview/backend/Procfile)
+- [backend/wsgi.py](/Users/rajibpanda/Desktop/real%20interview/backend/wsgi.py)

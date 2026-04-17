@@ -3,6 +3,17 @@
 import os
 
 
+def parse_origin_list(value, default="*"):
+    """Normalize CORS origin env vars into '*' or a list of origins."""
+    raw_value = str(value or default).strip()
+    if not raw_value:
+        return "*"
+    if raw_value == "*":
+        return "*"
+    origins = [item.strip() for item in raw_value.split(",") if item.strip()]
+    return origins or "*"
+
+
 class Config:
     """Base configuration shared across environments."""
 
@@ -12,7 +23,10 @@ class Config:
     JWT_SECRET = os.getenv("JWT_SECRET", SECRET_KEY)
     ACCESS_TOKEN_MAX_AGE = int(os.getenv("ACCESS_TOKEN_MAX_AGE", "86400"))
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://127.0.0.1:5173")
-    SOCKET_CORS_ORIGINS = os.getenv("SOCKET_CORS_ORIGINS", "*")
+    CORS_ORIGINS = parse_origin_list(os.getenv("CORS_ORIGINS", FRONTEND_URL))
+    SOCKET_CORS_ORIGINS = parse_origin_list(
+        os.getenv("SOCKET_CORS_ORIGINS", os.getenv("CORS_ORIGINS", FRONTEND_URL))
+    )
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_LIVE_MODEL = os.getenv(
         "GEMINI_LIVE_MODEL", "gemini-2.5-flash-native-audio-preview-12-2025"
@@ -26,16 +40,24 @@ class Config:
     GEMINI_NEW_SESSION_TTL_SECONDS = int(
         os.getenv("GEMINI_NEW_SESSION_TTL_SECONDS", "120")
     )
+    ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK = (
+        os.getenv("ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK", "false").lower() == "true"
+    )
 
 
 class DevelopmentConfig(Config):
     """Development configuration."""
 
     DEBUG = True
+    ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK = (
+        os.getenv("ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK", "true").lower() == "true"
+    )
 
 
 class ProductionConfig(Config):
     """Production configuration."""
+
+    ALLOW_GEMINI_DIRECT_API_KEY_FALLBACK = False
 
 
 class TestingConfig(Config):
